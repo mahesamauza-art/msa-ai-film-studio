@@ -5,7 +5,7 @@ use App\Core\Env;
 use App\Core\Logger;
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '0.1.1-phase1');
+define('APP_VERSION', '0.2.0-phase2');
 
 if (PHP_VERSION_ID < 80100) {
     http_response_code(500);

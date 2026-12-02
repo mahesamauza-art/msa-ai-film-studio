@@ -53,7 +53,7 @@ final class Catalog
     ];
 
     /** Fase yang sudah dibangun & diuji. Naikkan saat fase berikutnya rilis. */
-    public const CURRENT_PHASE = 1;
+    public const CURRENT_PHASE = 2;
 
     public static function menu(): array
     {
@@ -61,7 +61,7 @@ final class Catalog
             ['Dashboard', '/', 1, 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10'],
             ['New Film', '/projects/create', 1, 'M12 5v14M5 12h14'],
             ['My Projects', '/projects', 1, 'M3 7h18M3 12h18M3 17h18'],
-            ['AI Scriptwriter', '/module/scriptwriter', 2, 'M4 20h4L19 9l-4-4L4 16v4z'],
+            ['AI Scriptwriter', '/scriptwriter', 2, 'M4 20h4L19 9l-4-4L4 16v4z'],
             ['Character Studio', '/module/characters', 3, 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0'],
             ['Location Studio', '/module/locations', 3, 'M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z'],
             ['Prop Library', '/module/props', 3, 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8'],
@@ -80,7 +80,6 @@ final class Catalog
 
     /** Info modul yang dibangun di fase berikutnya (untuk halaman jujur "belum tersedia"). */
     public const MODULES = [
-        'scriptwriter' => ['AI Scriptwriter', 2, 'Gemini menulis ide cerita, outline, naskah, dan dialog. Naskah memiliki versi dan bisa disetujui.', ['Ide cerita → outline', 'Naskah + dialog per adegan', 'Versi naskah & persetujuan', 'Model Gemini dapat diganti dari Settings']],
         'characters' => ['Character Studio', 3, 'Perpustakaan karakter permanen yang dipakai lintas proyek, dengan fitur LOCK CHARACTER.', ['Foto referensi & ekspresi', 'Wajah, rambut, pakaian, tubuh, usia visual', 'Profil suara per karakter', 'LOCK: AI tidak boleh mengubah desain tanpa izin']],
         'locations' => ['Location Studio', 3, 'Database lokasi tetap (rumah rakit, Sungai Musi, rumah panggung, kebun, hutan) dengan LOCK LOCATION.', ['Gambar referensi & deskripsi tetap', 'Waktu & pencahayaan', 'LOCK LOCATION']],
         'props' => ['Prop Library', 3, 'Properti tetap (perahu, smartphone, peralatan rumah tangga) dengan LOCK PROP.', ['Gambar referensi', 'Deskripsi tetap', 'LOCK PROP']],

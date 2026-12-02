@@ -40,6 +40,11 @@ final class Audit
             'backup_downloaded' => 'Backup diunduh',
             'admin_created' => 'Admin dibuat',
             'install_code_failed' => 'Kode setup salah',
+            'script_generated' => 'Naskah dibuat AI',
+            'script_revised' => 'Naskah direvisi AI',
+            'script_edited' => 'Naskah disunting',
+            'script_approved' => 'Naskah disetujui',
+            'gemini_tested' => 'Tes koneksi Gemini',
         ][$action] ?? $action;
     }
 }

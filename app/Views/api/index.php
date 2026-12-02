@@ -1,9 +1,80 @@
-<div class="max-w-4xl">
-    <div class="rounded-xl border border-accent-500/20 bg-accent-500/5 text-sm text-slate-300 p-4 mb-6">
+<?php
+$g = $gemini;
+$u = $g['usage'];
+$purposeLabel = [
+    'script_idea' => 'Ide cerita', 'script_outline' => 'Outline', 'script_full' => 'Naskah',
+    'script_revise_outline' => 'Revisi outline', 'script_revise_script' => 'Revisi naskah', 'list_models' => 'Tes koneksi',
+];
+?>
+<div class="max-w-4xl space-y-6">
+    <div class="rounded-xl border border-accent-500/20 bg-accent-500/5 text-sm text-slate-300 p-4">
         API key disimpan <b>hanya di file <code>.env</code> di server</b> dan tidak pernah dikirim ke browser.
-        Halaman ini hanya menunjukkan apakah key sudah diisi. Untuk mengubahnya, edit file <code>.env</code> lalu muat ulang halaman.
-        Tombol uji koneksi akan ditambahkan pada fase integrasi masing-masing.
+        Untuk mengisi/mengganti key, jalankan di Termius:
+        <code class="block mt-2 text-accent-300 break-all">cd /var/www/msa-film-studio && php bin/set-key.php gemini</code>
     </div>
+
+    <section class="card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+                <h2 class="font-semibold text-white">Gemini API</h2>
+                <p class="text-sm text-slate-400">AI Film Director — ide, outline, naskah, dialog (aktif sejak PHASE 2)</p>
+            </div>
+            <span class="badge <?= $g['configured'] ? 'badge-emerald' : 'badge-amber' ?>"><?= $g['configured'] ? 'Terkonfigurasi' : 'Belum diisi' ?></span>
+        </div>
+
+        <?php if ($g['configured']): ?>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <div class="rounded-xl bg-ink-850 p-3"><div class="text-lg font-bold text-white"><?= (int) $u['n'] ?></div><div class="text-[11px] text-slate-500">Permintaan 30 hari</div></div>
+                <div class="rounded-xl bg-ink-850 p-3"><div class="text-lg font-bold text-emerald-300"><?= (int) $u['ok'] ?></div><div class="text-[11px] text-slate-500">Berhasil</div></div>
+                <div class="rounded-xl bg-ink-850 p-3"><div class="text-lg font-bold text-rose-300"><?= (int) $u['err'] ?></div><div class="text-[11px] text-slate-500">Gagal</div></div>
+                <div class="rounded-xl bg-ink-850 p-3"><div class="text-lg font-bold text-white"><?= number_format((int) $u['tin'] + (int) $u['tout'], 0, ',', '.') ?></div><div class="text-[11px] text-slate-500">Token</div></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 items-center">
+                <form method="post" action="<?= url('/api-connections/gemini/test') ?>"><?= csrf_field() ?><button class="btn btn-secondary text-sm">Tes koneksi & muat daftar model</button></form>
+                <span class="text-xs text-slate-500">Tes ini gratis (tidak membuat teks).</span>
+            </div>
+
+            <form method="post" action="<?= url('/api-connections/gemini/model') ?>" class="space-y-2">
+                <?= csrf_field() ?>
+                <label class="label" for="model">Model untuk naskah</label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <?php if ($g['models']): ?>
+                        <select class="input" id="model" name="model">
+                            <?php foreach ($g['models'] as $m): ?><option value="<?= e($m) ?>" <?= $m === $g['model'] ? 'selected' : '' ?>><?= e($m) ?></option><?php endforeach; ?>
+                        </select>
+                    <?php else: ?>
+                        <input class="input" id="model" name="model" value="<?= e($g['model']) ?>">
+                    <?php endif; ?>
+                    <button class="btn btn-primary text-sm justify-center">Simpan model</button>
+                </div>
+                <p class="text-[11px] text-slate-500">Aktif sekarang: <b class="text-slate-300"><?= e($g['model']) ?></b>. Model "flash" lebih cepat & hemat; "pro" lebih kuat tetapi lebih lambat dan kuotanya lebih kecil.</p>
+            </form>
+
+            <?php if ($g['recent']): ?>
+                <div class="overflow-x-auto -mx-2">
+                    <table class="table text-xs">
+                        <thead><tr><th>Waktu</th><th>Tujuan</th><th>Status</th><th>Token</th><th>Durasi</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($g['recent'] as $r): ?>
+                            <tr>
+                                <td class="whitespace-nowrap"><?= e(time_ago($r['created_at'])) ?></td>
+                                <td><?= e($purposeLabel[$r['purpose']] ?? $r['purpose']) ?></td>
+                                <td><?= $r['status'] === 'success' ? '<span class="text-emerald-400">OK</span>' : '<span class="text-rose-400" title="' . e($r['error']) . '">Gagal</span>' ?></td>
+                                <td><?= $r['input_tokens'] !== null ? number_format((int) $r['input_tokens'] + (int) $r['output_tokens'], 0, ',', '.') : '—' ?></td>
+                                <td><?= $r['duration_ms'] ? e(round($r['duration_ms'] / 1000, 1)) . ' dtk' : '—' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+            <p class="text-[11px] text-slate-500">Pemakaian Gemini mengikuti kuota/tagihan akun Google Anda. Cek di <a class="text-accent-400" href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a>.</p>
+        <?php else: ?>
+            <p class="text-sm text-slate-400">Isi key dengan perintah di atas, lalu muat ulang halaman ini.</p>
+        <?php endif; ?>
+    </section>
+
     <div class="grid sm:grid-cols-2 gap-4">
         <?php foreach ($connections as $c):
             [$badge, $cls] = match ($c['configured']) {

@@ -9,6 +9,7 @@ use App\Controllers\InstallController;
 use App\Controllers\MediaController;
 use App\Controllers\ModuleController;
 use App\Controllers\ProjectController;
+use App\Controllers\ScriptwriterController;
 use App\Controllers\SettingsController;
 use App\Core\Router;
 
@@ -41,11 +42,24 @@ $r->post('/projects/{uuid}/restore', [ProjectController::class, 'restore']);
 // Media proyek (dilayani lewat PHP, bukan langsung dari folder)
 $r->get('/media/{uuid}/cover', [MediaController::class, 'cover']);
 
+// AI Scriptwriter (PHASE 2)
+$r->get('/scriptwriter', [ScriptwriterController::class, 'index']);
+$r->get('/projects/{uuid}/script', [ScriptwriterController::class, 'show']);
+$r->post('/projects/{uuid}/script/idea', [ScriptwriterController::class, 'generateIdea']);
+$r->post('/projects/{uuid}/script/idea/{id}/apply', [ScriptwriterController::class, 'applyIdea']);
+$r->post('/projects/{uuid}/script/{kind}/generate', [ScriptwriterController::class, 'generate']);
+$r->post('/projects/{uuid}/script/{id}/revise', [ScriptwriterController::class, 'revise']);
+$r->post('/projects/{uuid}/script/{id}/save', [ScriptwriterController::class, 'save']);
+$r->post('/projects/{uuid}/script/{id}/approve', [ScriptwriterController::class, 'approve']);
+$r->get('/projects/{uuid}/script/{id}/download', [ScriptwriterController::class, 'download']);
+
 // Modul fase berikutnya
 $r->get('/module/{slug}', [ModuleController::class, 'show']);
 
 // Sistem
 $r->get('/api-connections', [ApiConnectionsController::class, 'index']);
+$r->post('/api-connections/gemini/test', [ApiConnectionsController::class, 'testGemini']);
+$r->post('/api-connections/gemini/model', [ApiConnectionsController::class, 'saveGeminiModel']);
 $r->get('/settings', [SettingsController::class, 'index']);
 $r->post('/settings/general', [SettingsController::class, 'saveGeneral']);
 $r->post('/settings/password', [SettingsController::class, 'changePassword']);

@@ -31,6 +31,24 @@
     })
   );
 
+  // Overlay saat menunggu AI (form dengan data-loading)
+  document.querySelectorAll('form[data-loading]').forEach((f) =>
+    f.addEventListener('submit', (e) => {
+      if (e.defaultPrevented) return;
+      const o = document.createElement('div');
+      o.className = 'loading-overlay';
+      const sp = document.createElement('div'); sp.className = 'spinner';
+      const t = document.createElement('div'); t.className = 'text-white font-medium'; t.textContent = f.dataset.loading;
+      const n = document.createElement('div'); n.className = 'text-xs text-slate-400 max-w-xs';
+      n.textContent = 'Jangan tutup atau muat ulang halaman ini. Hasil akan tampil otomatis.';
+      const c = document.createElement('div'); c.className = 'text-xs text-slate-500 font-mono'; c.textContent = '0 dtk';
+      o.append(sp, t, n, c);
+      document.body.appendChild(o);
+      const start = Date.now();
+      setInterval(() => { c.textContent = Math.round((Date.now() - start) / 1000) + ' dtk'; }, 1000);
+    })
+  );
+
   // Cegah double submit
   document.querySelectorAll('form').forEach((f) =>
     f.addEventListener('submit', (e) => {

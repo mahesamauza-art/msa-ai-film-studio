@@ -1,0 +1,253 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\Env;
+use App\Core\Logger;
+use App\Models\Setting;
+
+/**
+ * Klien Gemini API (REST resmi generativelanguage.googleapis.com), hanya di server.
+ * API key dibaca dari .env dan dikirim lewat header — tidak pernah ke browser atau log.
+ * Setiap permintaan dicatat di tabel ai_requests (tanpa isi prompt/kunci).
+ */
+final class Gemini
+{
+    public const DEFAULT_MODEL = 'gemini-2.5-flash';
+
+    public static function configured(): bool
+    {
+        return Env::has('GEMINI_API_KEY');
+    }
+
+    public static function textModel(): string
+    {
+        return Setting::get('gemini_model_text') ?: (Env::get('GEMINI_MODEL_TEXT') ?: self::DEFAULT_MODEL);
+    }
+
+    private static function base(): string
+    {
+        // GEMINI_BASE_URL hanya untuk pengujian lokal; default = endpoint resmi Google
+        return rtrim(Env::get('GEMINI_BASE_URL') ?: 'https://generativelanguage.googleapis.com/v1beta', '/');
+    }
+
+    /**
+     * Hasilkan teks.
+     * @param array{json?:bool, temperature?:float, max_tokens?:int, project_id?:int|null, purpose?:string, schema?:array} $opt
+     * @return array{text:string, model:string, truncated:bool, request_id:int, usage:array}
+     * @throws GeminiException
+     */
+    public static function generate(string $system, string $prompt, array $opt = []): array
+    {
+        if (!self::configured()) {
+            throw new GeminiException('Gemini API key belum diisi. Jalankan: php bin/set-key.php gemini');
+        }
+        $model = self::textModel();
+        $gen = [
+            'temperature' => $opt['temperature'] ?? 0.8,
+            'maxOutputTokens' => $opt['max_tokens'] ?? 8192,
+        ];
+        if (!empty($opt['json'])) {
+            $gen['responseMimeType'] = 'application/json';
+            if (!empty($opt['schema'])) {
+                $gen['responseSchema'] = $opt['schema'];
+            }
+        }
+        $body = [
+            'systemInstruction' => ['parts' => [['text' => $system]]],
+            'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+            'generationConfig' => $gen,
+        ];
+
+        $attempt = 0;
+        $started = microtime(true);
+        do {
+            $attempt++;
+            [$code, $resp, $curlErr] = self::post("/models/" . rawurlencode($model) . ":generateContent", $body);
+            $retry = $attempt < 2 && ($curlErr !== '' || in_array($code, [429, 500, 502, 503, 504], true));
+            if ($retry) {
+                sleep($code === 429 ? 4 : 2);
+            }
+        } while ($retry);
+        $ms = (int) ((microtime(true) - $started) * 1000);
+
+        $purpose = $opt['purpose'] ?? 'generate';
+        $projectId = $opt['project_id'] ?? null;
+
+        if ($curlErr !== '' || $code !== 200) {
+            $msg = self::errorMessage($code, $resp, $curlErr, $model);
+            self::log($projectId, $model, $purpose, 'error', $code ?: null, null, null, $ms, $msg);
+            throw new GeminiException($msg);
+        }
+
+        $data = json_decode($resp, true);
+        if (!empty($data['promptFeedback']['blockReason'])) {
+            $msg = 'Permintaan diblokir filter keamanan Gemini (' . $data['promptFeedback']['blockReason'] . '). Ubah ide/arahan lalu coba lagi.';
+            self::log($projectId, $model, $purpose, 'error', 200, null, null, $ms, $msg);
+            throw new GeminiException($msg);
+        }
+        $cand = $data['candidates'][0] ?? null;
+        $finish = $cand['finishReason'] ?? '';
+        $text = '';
+        foreach ($cand['content']['parts'] ?? [] as $part) {
+            if (empty($part['thought']) && isset($part['text'])) {
+                $text .= $part['text'];
+            }
+        }
+        $usage = [
+            'input' => (int) ($data['usageMetadata']['promptTokenCount'] ?? 0),
+            'output' => (int) ($data['usageMetadata']['candidatesTokenCount'] ?? 0),
+        ];
+        if (in_array($finish, ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'], true) || trim($text) === '') {
+            $msg = $finish && $finish !== 'STOP'
+                ? "Gemini menghentikan jawaban ($finish). Ubah ide/arahan lalu coba lagi."
+                : 'Gemini tidak mengembalikan teks. Coba lagi.';
+            self::log($projectId, $model, $purpose, 'error', 200, $usage['input'], $usage['output'], $ms, $msg);
+            throw new GeminiException($msg);
+        }
+        $id = self::log($projectId, $model, $purpose, 'success', 200, $usage['input'], $usage['output'], $ms, null);
+
+        return [
+            'text' => trim($text),
+            'model' => $model,
+            'truncated' => $finish === 'MAX_TOKENS',
+            'request_id' => $id,
+            'usage' => $usage,
+        ];
+    }
+
+    /** Hasilkan JSON terstruktur dan kembalikan sebagai array. */
+    public static function generateJson(string $system, string $prompt, array $opt = []): array
+    {
+        $opt['json'] = true;
+        $r = self::generate($system, $prompt, $opt);
+        $clean = preg_replace('/^```(?:json)?\s*|\s*```$/', '', $r['text']);
+        $data = json_decode((string) $clean, true);
+        if (!is_array($data)) {
+            throw new GeminiException('Jawaban Gemini bukan JSON yang valid. Coba lagi.');
+        }
+        $r['data'] = $data;
+        return $r;
+    }
+
+    /**
+     * Daftar model yang bisa generateContent (tanpa biaya). Hasil disimpan di settings.
+     * @return string[]
+     */
+    public static function listModels(): array
+    {
+        if (!self::configured()) {
+            throw new GeminiException('Gemini API key belum diisi.');
+        }
+        $models = [];
+        $page = '';
+        $guard = 0;
+        do {
+            [$code, $resp, $err] = self::get('/models?pageSize=100' . ($page ? '&pageToken=' . rawurlencode($page) : ''));
+            if ($err !== '' || $code !== 200) {
+                $msg = self::errorMessage($code, $resp, $err, '');
+                self::log(null, '-', 'list_models', 'error', $code ?: null, null, null, null, $msg);
+                throw new GeminiException($msg);
+            }
+            $data = json_decode($resp, true) ?: [];
+            foreach ($data['models'] ?? [] as $m) {
+                if (in_array('generateContent', $m['supportedGenerationMethods'] ?? [], true)) {
+                    $models[] = preg_replace('#^models/#', '', (string) $m['name']);
+                }
+            }
+            $page = (string) ($data['nextPageToken'] ?? '');
+        } while ($page !== '' && ++$guard < 5);
+        sort($models);
+        Setting::set('gemini_models_cache', json_encode(['at' => date('c'), 'models' => $models]));
+        self::log(null, '-', 'list_models', 'success', 200, null, null, null, null);
+        return $models;
+    }
+
+    public static function cachedModels(): array
+    {
+        $c = json_decode(Setting::get('gemini_models_cache'), true);
+        return is_array($c['models'] ?? null) ? $c['models'] : [];
+    }
+
+    // ------------------------------------------------------------------
+
+    private static function post(string $path, array $body): array
+    {
+        return self::request('POST', $path, json_encode($body, JSON_UNESCAPED_UNICODE));
+    }
+
+    private static function get(string $path): array
+    {
+        return self::request('GET', $path, null);
+    }
+
+    /** @return array{0:int,1:string,2:string} */
+    private static function request(string $method, string $path, ?string $payload): array
+    {
+        $ch = curl_init(self::base() . $path);
+        $headers = ['x-goog-api-key: ' . Env::get('GEMINI_API_KEY'), 'Content-Type: application/json'];
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_CONNECTTIMEOUT => 15,
+            CURLOPT_TIMEOUT => 170,
+        ]);
+        if ($payload !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        }
+        $resp = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        return [$code, is_string($resp) ? $resp : '', $err];
+    }
+
+    private static function errorMessage(int $code, string $resp, string $curlErr, string $model): string
+    {
+        if ($curlErr !== '') {
+            Logger::error('Gemini koneksi: ' . $curlErr);
+            return str_contains(strtolower($curlErr), 'timed out')
+                ? 'Gemini terlalu lama menjawab (timeout). Coba lagi, atau perpendek target durasi.'
+                : 'Tidak bisa terhubung ke Gemini. Periksa koneksi internet server.';
+        }
+        $j = json_decode($resp, true);
+        $apiMsg = is_array($j) ? (string) ($j['error']['message'] ?? '') : '';
+        Logger::error("Gemini HTTP $code: " . substr($apiMsg, 0, 300));
+        return match (true) {
+            $code === 400 && stripos($apiMsg, 'API key') !== false => 'API key Gemini tidak valid. Simpan ulang dengan: php bin/set-key.php gemini',
+            $code === 400 && stripos($apiMsg, 'location') !== false => 'Gemini API tidak tersedia untuk lokasi server ini.',
+            $code === 400 => 'Permintaan ditolak Gemini: ' . mb_substr($apiMsg, 0, 200),
+            $code === 401, $code === 403 => 'Akses ditolak Gemini (403). Pastikan API key aktif dan Generative Language API diizinkan.',
+            $code === 404 => "Model \"$model\" tidak ditemukan. Pilih model lain di menu API Connections.",
+            $code === 429 => 'Kuota/limit Gemini tercapai (429). Tunggu beberapa menit atau cek kuota di Google AI Studio.',
+            $code >= 500 => 'Server Gemini sedang sibuk/bermasalah. Coba lagi beberapa saat lagi.',
+            default => "Gemini mengembalikan kesalahan (HTTP $code).",
+        };
+    }
+
+    private static function log(?int $projectId, string $model, string $purpose, string $status, ?int $http, ?int $in, ?int $out, ?int $ms, ?string $error): int
+    {
+        try {
+            return Database::insert('ai_requests', [
+                'project_id' => $projectId,
+                'provider' => 'gemini',
+                'model' => substr($model, 0, 100),
+                'purpose' => substr($purpose, 0, 50),
+                'status' => $status,
+                'http_code' => $http,
+                'input_tokens' => $in,
+                'output_tokens' => $out,
+                'duration_ms' => $ms,
+                'error' => $error ? mb_substr($error, 0, 500) : null,
+                'created_by' => Auth::id(),
+            ]);
+        } catch (\Throwable $e) {
+            Logger::error('Log ai_requests gagal: ' . $e->getMessage());
+            return 0;
+        }
+    }
+}

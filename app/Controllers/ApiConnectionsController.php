@@ -3,28 +3,37 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Audit;
+use App\Core\Database;
 use App\Core\Env;
+use App\Core\Flash;
+use App\Core\Http;
 use App\Core\SystemCheck;
 use App\Core\View;
 use App\Models\Setting;
+use App\Services\Gemini;
+use App\Services\GeminiException;
 
 final class ApiConnectionsController
 {
     public function index(): void
     {
         $ff = SystemCheck::ffmpegVersion();
+        $usage = Database::one(
+            "SELECT COUNT(*) n, SUM(status='success') ok, SUM(status='error') err,
+                    COALESCE(SUM(input_tokens),0) tin, COALESCE(SUM(output_tokens),0) tout
+             FROM ai_requests WHERE provider = 'gemini' AND created_at >= (NOW() - INTERVAL 30 DAY) AND purpose <> 'list_models'"
+        );
         View::render('api/index', [
             'title' => 'API Connections',
+            'gemini' => [
+                'configured' => Gemini::configured(),
+                'model' => Gemini::textModel(),
+                'models' => Gemini::cachedModels(),
+                'usage' => $usage,
+                'recent' => Database::all("SELECT * FROM ai_requests WHERE provider = 'gemini' ORDER BY id DESC LIMIT 8"),
+            ],
             'connections' => [
-                [
-                    'name' => 'Gemini API',
-                    'role' => 'AI Film Director — naskah, scene, prompt, analisis gambar',
-                    'configured' => Env::has('GEMINI_API_KEY'),
-                    'env' => 'GEMINI_API_KEY',
-                    'detail' => 'Model teks: ' . (Setting::get('gemini_model_text') ?: Env::get('GEMINI_MODEL_TEXT', '—')),
-                    'phase' => 2,
-                    'link' => 'https://aistudio.google.com/apikey',
-                ],
                 [
                     'name' => 'ElevenLabs API',
                     'role' => 'Suara karakter, narasi, efek suara',
@@ -50,9 +59,46 @@ final class ApiConnectionsController
                     'env' => 'FFMPEG_PATH',
                     'detail' => $ff ? "Versi $ff terdeteksi" : 'Belum terdeteksi di server',
                     'phase' => 7,
-                    'link' => 'https://www.gyan.dev/ffmpeg/builds/',
+                    'link' => 'https://ffmpeg.org/',
                 ],
             ],
         ]);
+    }
+
+    /** Tes koneksi tanpa biaya: mengambil daftar model. */
+    public function testGemini(): void
+    {
+        try {
+            $models = Gemini::listModels();
+            $current = Gemini::textModel();
+            Audit::log('gemini_tested', 'settings', null, ['ok' => true, 'models' => count($models)]);
+            if (in_array($current, $models, true)) {
+                Flash::set('success', 'Koneksi Gemini berhasil. ' . count($models) . " model tersedia; model aktif \"$current\" siap dipakai.");
+            } else {
+                Flash::set('error', 'Koneksi Gemini berhasil, tetapi model aktif "' . $current . '" tidak ada di akun Anda. Pilih model dari daftar di bawah.');
+            }
+        } catch (GeminiException $e) {
+            Audit::log('gemini_tested', 'settings', null, ['ok' => false]);
+            Flash::set('error', $e->getMessage());
+        }
+        Http::redirect('/api-connections');
+    }
+
+    public function saveGeminiModel(): void
+    {
+        $m = Http::input('model');
+        if ($m !== '' && !preg_match('/^[A-Za-z0-9.\-_]{1,80}$/', $m)) {
+            Flash::set('error', 'Nama model tidak valid.');
+            Http::redirect('/api-connections');
+        }
+        $cached = Gemini::cachedModels();
+        if ($m !== '' && $cached && !in_array($m, $cached, true)) {
+            Flash::set('error', 'Model tidak ada di daftar akun Anda. Tekan "Tes koneksi" untuk memuat ulang daftar.');
+            Http::redirect('/api-connections');
+        }
+        Setting::set('gemini_model_text', $m);
+        Audit::log('settings_updated', 'settings', null, ['gemini_model_text' => $m]);
+        Flash::set('success', 'Model Gemini untuk naskah: ' . ($m ?: Gemini::textModel() . ' (bawaan)'));
+        Http::redirect('/api-connections');
     }
 }

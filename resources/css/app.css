@@ -24,6 +24,7 @@
 @layer base {
   html { color-scheme: dark; }
   ::selection { background: rgb(59 130 246 / 0.4); }
+  input[type="checkbox"], input[type="radio"] { accent-color: #3b82f6; width: 1rem; height: 1rem; }
 }
 
 @layer components {
@@ -69,6 +70,10 @@
   .step-current .step-num { @apply bg-accent-500 text-white; }
   .step-todo { @apply border-white/5 bg-ink-850 text-slate-400 hover:border-white/15; }
   .step-todo .step-num { @apply bg-white/5 text-slate-500; }
+
+  .script-text { @apply whitespace-pre-wrap break-words rounded-xl border border-white/5 bg-ink-950/60 p-4 font-mono text-[13px] leading-relaxed text-slate-200 max-h-[70vh] overflow-y-auto; }
+  .loading-overlay { @apply fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-ink-950/85 backdrop-blur-sm p-6 text-center; }
+  .spinner { @apply h-10 w-10 animate-spin rounded-full border-4 border-accent-500/30 border-t-accent-400; }
 
   .table { @apply w-full text-sm; }
   .table th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-white/5; }

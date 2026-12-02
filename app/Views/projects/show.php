@@ -40,6 +40,7 @@ $archived = $p['archived_at'] !== null;
                 <div class="progress h-2"><div class="progress-bar" data-w="<?= $pct ?>"></div></div>
             </div>
             <div class="flex flex-wrap gap-2 mt-auto pt-2">
+                <a href="<?= url('/projects/' . $p['uuid'] . '/script') ?>" class="btn btn-primary text-sm">✨ AI Scriptwriter</a>
                 <a href="<?= url('/projects/' . $p['uuid'] . '/edit') ?>" class="btn btn-secondary text-sm"><?= icon('M4 20h4L19 9l-4-4L4 16v4z', 'w-4 h-4') ?> Edit</a>
                 <?php if (!$archived): ?>
                     <form method="post" action="<?= url('/projects/' . $p['uuid'] . '/archive') ?>" data-confirm="Arsipkan proyek ini? Data dan file tidak dihapus dan bisa dipulihkan kapan saja.">
