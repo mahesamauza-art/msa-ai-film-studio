@@ -83,6 +83,7 @@ final class AiProduction
         $out = [];
         if ($legend) {
             $out[] = 'KETERANGAN GAMBAR REFERENSI: ' . implode('; ', $legend) . '. Tiru wajah, rambut, pakaian, dan bentuk persis dari referensinya masing-masing.';
+            $out[] = 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar lokasi lengkap.';
         }
         if ($chars) {
             $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';

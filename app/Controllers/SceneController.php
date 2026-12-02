@@ -389,6 +389,21 @@ final class SceneController
         if ($loc === null && count($assets['location']) === 1) {
             $loc = (int) $assets['location'][0]['id'];
         }
+        if ($loc === null && $assets['location']) {
+            // Pilih lokasi yang paling banyak kata kuncinya cocok dengan judul adegan (mis. "KAMAR RAKIT")
+            $h = mb_strtolower($ps['heading'] . ' ' . $ps['location']);
+            $best = 0;
+            foreach ($assets['location'] as $a) {
+                $hit = 0;
+                foreach (ScriptParser::keywords($a['name']) as $w) {
+                    $hit += preg_match('/\b' . preg_quote($w, '/') . '\b/u', $h) ? 1 : 0;
+                }
+                if ($hit > $best) {
+                    $best = $hit;
+                    $loc = (int) $a['id'];
+                }
+            }
+        }
         return [$loc, $ids];
     }
 
