@@ -176,7 +176,7 @@ final class AIport
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_FILE => $fh, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_PROTOCOLS => $localTest ? CURLPROTO_HTTP : CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_CONNECTTIMEOUT => 20, CURLOPT_TIMEOUT => 240,
             CURLOPT_NOPROGRESS => false,
             CURLOPT_PROGRESSFUNCTION => fn($c, $dlTotal, $dl) => $dl > $maxMb * 1024 * 1024 ? 1 : 0,
