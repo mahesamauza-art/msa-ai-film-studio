@@ -145,4 +145,4 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 96 | Subtitle .srt mengikuti waktu suara | ✅ |
 | 97 | Ekspor YouTube 1920×1080 (latar blur) & MP3; unduh dengan nama file proyek | ✅ |
 | 98 | Semua halaman modul 200 tanpa warning; menu tanpa label fase | ✅ |
-
+| 99 | Render adegan yang videonya punya suara sendiri (stereo 44,1 kHz & mono 48 kHz) + volume suara asli — perbaikan bug "Invalid stream specifier: orig" | ✅ |

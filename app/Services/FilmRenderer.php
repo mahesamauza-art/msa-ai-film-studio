@@ -148,7 +148,7 @@ final class FilmRenderer
             $labels = ['[base]'];
             if ($p['type'] === 'video' && self::hasAudio($p['path'])) {
                 $vol = max(0, min(100, (int) ($scene['video_volume'] ?? 100))) / 100;
-                $mix[] = "[0:a]aresample=44100,volume=$vol[orig]";
+                $mix[] = "[0:a]aresample=44100,aformat=channel_layouts=stereo,volume={$vol}[orig]";
                 $labels[] = '[orig]';
             }
             foreach ($placed as $li => [$at, $v]) {
