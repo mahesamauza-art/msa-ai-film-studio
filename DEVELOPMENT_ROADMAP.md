@@ -18,11 +18,18 @@ Aturan: satu fase selesai, diuji, dan stabil sebelum fase berikutnya dimulai. Se
 
 Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 
-## PHASE 2 — Gemini & AI Scriptwriter
-- Klien Gemini server-side (cURL), model dapat diganti, timeout & retry, log `ai_requests`
-- Tombol "Tes koneksi" di API Connections
-- Ide cerita → outline → naskah + dialog, versi naskah, setujui naskah
-- Uji: koneksi gagal/berhasil, key salah, kuota habis
+## PHASE 2 — Gemini & AI Scriptwriter ✅ (v0.2.0)
+- [x] Klien Gemini server-side (REST resmi, key di header), retry 1× untuk 429/5xx, pesan error bahasa Indonesia
+- [x] Log pemakaian `ai_requests` (tanpa isi prompt/key) + ringkasan 30 hari di API Connections
+- [x] Tes koneksi gratis (daftar model) + pilih model dari daftar akun
+- [x] `bin/set-key.php` — simpan key tersembunyi, dicek dulu ke penyedia
+- [x] Ide singkat → 3 judul, logline, sinopsis, tokoh (JSON terstruktur) → terapkan ke proyek
+- [x] Outline adegan (±8 detik/adegan sesuai klip Flow) dari data proyek
+- [x] Naskah & dialog dari outline yang disetujui (bahasa proyek, termasuk Palembang/Musi)
+- [x] Versi berurutan; versi disetujui terkunci; revisi AI & suntingan selalu jadi versi baru
+- [x] Alur produksi maju otomatis (outline → langkah 2, naskah → langkah 3)
+- [x] Unduh naskah .txt
+- [x] `deploy/update.sh` — update satu perintah (backup DB → git pull → migrasi)
 
 ## PHASE 3 — Character, Location, Prop Studio
 - CRUD aset lintas proyek + gambar referensi + ekspresi

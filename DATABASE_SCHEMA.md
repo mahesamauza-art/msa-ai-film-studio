@@ -51,9 +51,9 @@ id, user_id NULL FK, action VARCHAR(80), entity_type VARCHAR(50) NULL, entity_id
 ### `migrations`
 id, filename UNIQUE, applied_at — penanda migrasi yang sudah dijalankan.
 
-## PHASE 2 — AI Scriptwriter
-- `scripts`: id, project_id FK, version INT, title, idea TEXT, outline LONGTEXT, script LONGTEXT, status ENUM('draft','approved'), model_used, created_by.
-- `ai_requests`: id, project_id NULL, provider ('gemini'|'elevenlabs'), model, purpose, prompt_tokens, output_tokens, status, error TEXT, duration_ms, created_at — pelacakan pemakaian & error.
+## PHASE 2 — AI Scriptwriter (sudah dibuat, `002_scriptwriter.sql`)
+- `ai_requests`: id, project_id NULL, provider, model, purpose, status ('success','error'), http_code, input_tokens, output_tokens, duration_ms, error, created_by, created_at. Tidak menyimpan isi prompt maupun API key.
+- `scripts`: id, project_id, kind ('idea','outline','script'), version, content (LONGTEXT; JSON untuk idea), direction, source ('ai','manual','revision'), based_on_id, status ('draft','approved'), model_used, ai_request_id, created_by, approved_at, approved_by. UNIQUE(project_id, kind, version). Versi `approved` tidak pernah di-UPDATE isinya.
 
 ## PHASE 3 — Aset permanen (lintas proyek)
 - `characters`: id, name, description, face, hair, outfit, body_shape, relative_height, visual_age, personality, main_image_path, voice_profile_id NULL, **is_locked**, locked_at, locked_by.

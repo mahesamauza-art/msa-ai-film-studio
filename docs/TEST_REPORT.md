@@ -48,3 +48,23 @@ Diuji di Ubuntu 24.04 bersih + layanan tiruan `br9-control`:
 | 33 | `/.env`, `app/`, `storage/` tidak bisa diakses dari web (403/404) | ✅ |
 
 Catatan: uji memakai tiruan `systemctl` (sandbox tanpa systemd). Perintah systemd di skrip hanya `is-active`, `reload`, `start`, `enable --now` untuk nginx, php8.3-fpm, mariadb.
+
+## PHASE 2 (v0.2.0) — diuji dengan server Gemini tiruan + respons error asli Google
+
+| # | Skenario | Hasil |
+|---|---|---|
+| 34 | Update dari v0.1.1: `git pull && bash deploy/update.sh` → backup, migrasi 002, data lama utuh | ✅ |
+| 35 | Naskah tidak bisa dibuat sebelum ada outline disetujui | ✅ |
+| 36 | Ide → 3 judul/logline/sinopsis/tokoh; terapkan judul+logline+sinopsis ke proyek | ✅ |
+| 37 | Outline dibuat; bagian "thought" model tidak ikut tersimpan | ✅ |
+| 38 | Edit draft di tempat; edit versi disetujui → versi baru (versi lama tetap) | ✅ |
+| 39 | Naskah memakai isi outline yang disetujui (diperiksa di prompt) | ✅ |
+| 40 | Revisi AI → versi baru; teks AI ditampilkan ter-escape (anti XSS) | ✅ |
+| 41 | Setujui outline/naskah memajukan langkah & status proyek | ✅ |
+| 42 | Unduh .txt; ID versi milik proyek lain / tidak valid → 404 | ✅ |
+| 43 | Tes koneksi memuat model generateContent saja; model di luar daftar ditolak | ✅ |
+| 44 | Model tidak ada (404) → pesan jelas; key salah (400) → pesan jelas | ✅ |
+| 45 | Key dikirim lewat header, tidak ada di URL, log aplikasi, atau log Nginx | ✅ |
+| 46 | Setiap panggilan tercatat di ai_requests & audit log | ✅ |
+
+Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dilakukan Owner setelah update.
