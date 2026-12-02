@@ -16,6 +16,9 @@ trap 'die "Update gagal di baris $LINENO. Data tidak dihapus; kirim pesan ini ke
 [[ $EUID -eq 0 ]] || die "Jalankan sebagai root."
 [[ -f .env ]] || die "File .env tidak ditemukan di $APP_DIR."
 
+# Pastikan web/CLI www-data bisa membaca .env (tanpa mengubah isinya)
+chown root:www-data .env && chmod 640 .env
+
 OLD="$(grep -oP "APP_VERSION', '\K[^']+" app/bootstrap.php || echo '?')"
 
 sudo -u www-data php bin/backup.php
