@@ -240,12 +240,24 @@ final class Gemini
             $code === 400 && stripos($apiMsg, 'location') !== false => 'Gemini API tidak tersedia untuk lokasi server ini.',
             $code === 400 => 'Permintaan ditolak Gemini: ' . mb_substr($apiMsg, 0, 200),
             $code === 401, $code === 403 => 'Akses ditolak Gemini (403). Pastikan API key aktif dan Generative Language API diizinkan.',
-            $code === 404 => "Model \"$model\" tidak tersedia untuk akun Anda." . (preg_match('#models/([A-Za-z0-9.\-_]+)#', $apiMsg, $mm) && $mm[1] !== $model ? " Google menyarankan model \"{$mm[1]}\"." : '') . ' Ganti di menu API Connections.',
+            $code === 404 => "Model \"$model\" tidak tersedia untuk akun Anda." . (($sug = self::suggestedModel($apiMsg, $model)) ? " Google menyarankan model \"$sug\"." : '') . ' Ganti di menu API Connections.',
             $code === 429 => "Kuota/limit Gemini tercapai untuk model \"$model\" (429). Tunggu beberapa menit, cek kuota di Google AI Studio, atau atur model cadangan di API Connections.",
             $code === 503 => "Model \"$model\" sedang sangat ramai di server Google (503). Coba lagi sebentar lagi, atau atur model cadangan di API Connections.",
             $code >= 500 => 'Server Gemini sedang bermasalah. Coba lagi beberapa saat lagi.',
             default => "Gemini mengembalikan kesalahan (HTTP $code).",
         };
+    }
+
+    /** Ambil nama model pengganti yang disarankan Google dari pesan error. */
+    private static function suggestedModel(string $apiMsg, string $current): ?string
+    {
+        preg_match_all('#models/([A-Za-z0-9.\-_]+[A-Za-z0-9])#', $apiMsg, $m);
+        foreach ($m[1] ?? [] as $name) {
+            if ($name !== $current) {
+                return $name;
+            }
+        }
+        return null;
     }
 
     private static function log(?int $projectId, string $model, string $purpose, string $status, ?int $http, ?int $in, ?int $out, ?int $ms, ?string $error): int
