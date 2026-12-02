@@ -181,7 +181,7 @@ final class AiProduction
                 Scene::snapshot(Scene::hydrate($scene), 'Sebelum gambar AIport dipasang');
                 Database::update('scenes', ['image_id' => $imgId], 'id = ?', [$scene['id']]);
             }
-            return ['status' => 'imported', 'local_path' => 'images/scene_' . (int) $scene['id'] . '/' . $final];
+            return ['status' => 'imported', 'error' => null, 'local_path' => 'images/scene_' . (int) $scene['id'] . '/' . $final];
         }
         $rel = 'video/scene_' . (int) $scene['id'] . '_job' . (int) $job['id'] . '.mp4';
         AIport::download($job['result_url'], Storage::projectDir($uuid) . '/' . $rel, ['video/mp4', 'video/quicktime', 'video/webm'], 400);
@@ -196,7 +196,7 @@ final class AiProduction
         if ($p && (int) $p['current_step'] < 10) {
             Database::update('projects', ['current_step' => 10, 'status' => 'production'], 'id = ?', [$p['id']]);
         }
-        return ['status' => 'imported', 'local_path' => $rel];
+        return ['status' => 'imported', 'error' => null, 'local_path' => $rel];
     }
 
     private static function onFailed(array $job): void
