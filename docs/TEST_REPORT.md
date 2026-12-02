@@ -86,3 +86,21 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 57 | Model utama 503 → otomatis pakai model cadangan dan berhasil | ✅ |
 | 58 | Error 404 menampilkan model saran Google | ✅ |
 | 59 | Tampilan HP tanpa error konsol | ✅ |
+
+## PHASE 4 (v0.4.0) — diuji dengan naskah Mikwo asli + server Gemini tiruan
+
+| # | Skenario | Hasil |
+|---|---|---|
+| 60 | Update v0.3.0 → v0.4.0, migrasi 004 | ✅ |
+| 61 | Menu Storyboard/Scene Manager/Image Studio langsung ke proyek bila hanya satu | ✅ |
+| 62 | Pecah naskah: nomor, lokasi, durasi, kamera, suara terbaca; dialog Musi identik dengan naskah | ✅ |
+| 63 | Aset dipasang otomatis (Mikwo, Cucung, senter, kelambu, racun nyamuk, tikar, kamar) | ✅ |
+| 64 | Prompt video memuat dialog persis + deskripsi aset + catatan desain final | ✅ |
+| 65 | Adegan disetujui: sunting ditolak; "Perbarui dari naskah" melewatinya | ✅ |
+| 66 | Sunting satu adegan: versi naik, snapshot tersimpan, adegan lain tetap | ✅ |
+| 67 | Format dialog salah ditolak dengan pesan jelas | ✅ |
+| 68 | Unggah gambar adegan; media adegan lain → 404 | ✅ |
+| 69 | Buat gambar tanpa model gambar → pesan jelas; dengan model → foto aset terkunci ikut dikirim, rasio 9:16 | ✅ |
+| 70 | Transisi status tidak sah ditolak; revisi wajib catatan | ✅ |
+| 71 | Langkah produksi maju ke 6–7 | ✅ |
+| 72 | Tampilan HP tanpa error konsol | ✅ |

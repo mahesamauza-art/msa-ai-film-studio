@@ -1,7 +1,7 @@
 # MSA AI FILM STUDIO
 Professional AI Film Production System — dari ide cerita hingga MP4.
 
-**Status: PHASE 3 selesai** — fondasi, AI Scriptwriter, Character/Location/Prop Studio + LOCK. Update di VPS: `bash /var/www/msa-film-studio/deploy/update.sh`
+**Status: PHASE 4 selesai** — fondasi, AI Scriptwriter, aset + LOCK, Storyboard/Scene Manager/Image Studio. Update di VPS: `bash /var/www/msa-film-studio/deploy/update.sh`
 
 - Instalasi: [INSTALLATION.md](INSTALLATION.md)
 - Arsitektur: [ARCHITECTURE.md](ARCHITECTURE.md)

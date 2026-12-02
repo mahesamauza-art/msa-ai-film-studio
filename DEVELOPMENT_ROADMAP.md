@@ -42,12 +42,15 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] Pasang/lepas aset ke proyek; bagian "Karakter, Lokasi & Properti" di halaman proyek
 - [x] Gemini: model cadangan otomatis saat 503/429; pesan 404 menampilkan model saran Google
 
-## PHASE 4 — Storyboard & Scene Manager
-- Pecah naskah → scene (Gemini), edit manual, urutkan
-- Status scene 6 tahap; scene approved terlindung
-- Versi per scene; revisi satu scene tidak mengubah yang lain
-- Prompt gambar & video yang menyuntikkan deskripsi aset terkunci
-- Image Studio: generate gambar (jika model mendukung) atau unggah manual
+## PHASE 4 — Storyboard, Scene Manager, Image Studio ✅ (v0.4.0)
+- [x] Pecah naskah disetujui → adegan TANPA AI (parser lokal): dialog disalin persis huruf per huruf, tanpa kuota
+- [x] Karakter (pembicara & disebut), lokasi, dan properti dipasang otomatis ke tiap adegan
+- [x] Prompt gambar & video disusun deterministik + deskripsi tetap aset (verbatim), catatan "desain final" untuk aset terkunci
+- [x] 6 status: Draft → Menunggu persetujuan → Disetujui → Sedang dibuat di Flow → (Selesai di PHASE 6) / Perlu revisi
+- [x] Adegan disetujui terkunci; "Perbarui dari naskah" hanya mengubah adegan Draft/Perlu revisi
+- [x] Revisi satu adegan tidak menyentuh adegan lain; snapshot per perubahan (scene_versions)
+- [x] Image Studio: unggah gambar dari Flow per adegan; opsional buat gambar dengan model gambar Gemini + foto aset sebagai referensi
+- [x] Storyboard (kartu sesuai rasio + timeline durasi) & Scene Manager (daftar + aksi cepat), tombol Salin prompt
 
 ## PHASE 5 — ElevenLabs & Voice Studio
 - Daftar suara dari akun, profil suara per karakter, Voice ID disimpan

@@ -62,10 +62,11 @@ id, filename UNIQUE, applied_at — penanda migrasi yang sudah dijalankan.
 - `asset_revisions`: snapshot JSON sebelum setiap perubahan + alasan.
 - File: `storage/library/{characters|locations|props}/{id}/`, dilayani lewat `/media/asset/{id}/{img}` setelah login.
 
-## PHASE 4 — Storyboard & Scene
-- `scenes`: id, project_id, scene_number, title, duration_sec, visual_description, dialogue TEXT, narration TEXT, character_action, camera_movement, mood, location_id NULL, image_prompt, video_prompt, reference_image_path, video_path, status ENUM('draft','waiting_approval','approved','generating','completed','revision_required'), revision_note, approved_at, approved_by. UNIQUE(project_id, scene_number).
-- `scene_characters`, `scene_props`: penghubung.
-- `scene_versions`: id, scene_id, version, snapshot JSON, reason, created_by — revisi satu scene tanpa menyentuh scene lain.
+## PHASE 4 — Scene (sudah dibuat, `004_scenes.sql`)
+- `scenes`: id, project_id, script_id, scene_number (UNIQUE per proyek), title, heading, duration_sec, location_asset_id, visual_description, character_action, camera, mood, sound, dialogue (JSON, verbatim), narration, image_prompt, video_prompt, image_id, video_path (PHASE 6), status (6 nilai), revision_note, version, approved_at/by.
+- `scene_assets`: (scene_id, asset_id) karakter & properti per adegan.
+- `scene_images`: gambar referensi per adegan (upload/ai), file di `storage/projects/{uuid}/images/scene_{id}/`.
+- `scene_versions`: snapshot JSON sebelum setiap perubahan satu adegan.
 
 ## PHASE 5 — Suara
 - `voice_profiles`: id, name, provider ('elevenlabs'), voice_id, model_id, language, stability, similarity_boost, style, speed, is_cloned, clone_consent_note.
