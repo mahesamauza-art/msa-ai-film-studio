@@ -19,10 +19,11 @@ use App\Core\Audit;
 $providers = [
     'gemini' => ['GEMINI_API_KEY', 'Gemini', 'https://aistudio.google.com/apikey'],
     'elevenlabs' => ['ELEVENLABS_API_KEY', 'ElevenLabs', 'https://elevenlabs.io/app/settings/api-keys'],
+    'aiport' => ['AIPORT_API_KEY', 'AIport', 'https://aiport.id/dashboard (menu API keys)'],
 ];
 $which = strtolower($argv[1] ?? '');
 if (!isset($providers[$which])) {
-    fwrite(STDERR, "Pemakaian: php bin/set-key.php gemini   atau   php bin/set-key.php elevenlabs\n");
+    fwrite(STDERR, "Pemakaian: php bin/set-key.php gemini | elevenlabs | aiport\n");
     exit(1);
 }
 [$envKey, $label, $link] = $providers[$which];
@@ -63,6 +64,11 @@ if ($which === 'gemini') {
         CURLOPT_URL => 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',
         CURLOPT_HTTPHEADER => ['x-goog-api-key: ' . $key],
     ]);
+} elseif ($which === 'aiport') {
+    curl_setopt_array($ch, [
+        CURLOPT_URL => rtrim(App\Core\Env::get('AIPORT_BASE_URL') ?: 'https://aiport.id/v1', '/') . '/balance',
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key, 'Accept: application/json'],
+    ]);
 } else {
     curl_setopt_array($ch, [
         CURLOPT_URL => 'https://api.elevenlabs.io/v1/user',
@@ -78,6 +84,12 @@ curl_close($ch);
 $status = 'ok';
 if ($code === 200) {
     echo "[OK] Key valid (diterima $label).\n";
+    if ($which === 'aiport') {
+        $j = json_decode((string) $body, true);
+        if (isset($j['balance'])) {
+            echo '     Saldo AIport: Rp ' . number_format((int) $j['balance'], 0, ',', '.') . "\n";
+        }
+    }
 } elseif (in_array($code, [400, 401, 403], true)) {
     $msg = '';
     $j = json_decode((string) $body, true);

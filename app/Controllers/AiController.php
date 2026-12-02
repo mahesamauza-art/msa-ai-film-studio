@@ -1,0 +1,216 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Audit;
+use App\Core\Database;
+use App\Core\Flash;
+use App\Core\Http;
+use App\Core\Storage;
+use App\Core\View;
+use App\Models\Project;
+use App\Models\Scene;
+use App\Services\AiProduction;
+use App\Services\AIport;
+use App\Services\AIportException;
+
+/** Produksi otomatis via AIport: estimasi → persetujuan Owner → kirim → pantau → pasang hasil. */
+final class AiController
+{
+    public function budget(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        $idr = (int) preg_replace('/\D/', '', Http::input('budget'));
+        AiProduction::setBudget((int) $p['id'], min($idr, 100000000));
+        Audit::log('ai_budget_set', 'project', (int) $p['id'], ['budget_idr' => $idr]);
+        Flash::set('success', 'Batas anggaran AI proyek: Rp ' . number_format($idr, 0, ',', '.'));
+        Http::back("/projects/$uuid/storyboard");
+    }
+
+    /** Halaman estimasi biaya — belum ada biaya yang dikeluarkan. */
+    public function confirm(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        $kind = Http::input('kind') === 'video' ? 'video' : 'image';
+        $sceneParam = Http::input('scene');
+        $regen = Http::input('regen') === '1';
+        [$items, $skipped] = $this->plan($p, $kind, $sceneParam, $regen);
+        $total = array_sum(array_column($items, 'estimate'));
+        $balance = null;
+        $balanceError = null;
+        if (AIport::configured()) {
+            try {
+                $balance = AIport::balance()['balance'];
+            } catch (AIportException $e) {
+                $balanceError = $e->getMessage();
+            }
+        }
+        $budget = AiProduction::budget((int) $p['id']);
+        $spent = AiProduction::spent((int) $p['id']);
+        View::render('ai/confirm', [
+            'title' => 'Konfirmasi biaya AI',
+            'p' => $p, 'kind' => $kind, 'sceneParam' => $sceneParam, 'regen' => $regen,
+            'items' => $items, 'skipped' => $skipped, 'total' => $total,
+            'budget' => $budget, 'spent' => $spent, 'balance' => $balance, 'balanceError' => $balanceError,
+            'configured' => AIport::configured(),
+            'model' => $kind === 'video' ? AIport::videoModel() : AIport::imageModel(),
+            'modelLabel' => $kind === 'video' ? AIport::VIDEO_MODELS[AIport::videoModel()][0] : AIport::IMAGE_MODELS[AIport::imageModel()][0],
+            'resolution' => $kind === 'video' ? AIport::videoResolution() : AIport::imageResolution(),
+        ]);
+    }
+
+    /** Owner menyetujui biaya → kirim job ke AIport. */
+    public function run(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        $kind = Http::input('kind') === 'video' ? 'video' : 'image';
+        $sceneParam = Http::input('scene');
+        $regen = Http::input('regen') === '1';
+        $back = '/projects/' . $uuid . '/ai/confirm?' . http_build_query(['kind' => $kind, 'scene' => $sceneParam, 'regen' => $regen ? '1' : '']);
+        if (empty($_POST['agree'])) {
+            Flash::set('error', 'Centang persetujuan biaya terlebih dahulu.');
+            Http::redirect($back);
+        }
+        [$items] = $this->plan($p, $kind, $sceneParam, $regen);
+        $total = array_sum(array_column($items, 'estimate'));
+        if (!$items) {
+            Flash::set('error', 'Tidak ada adegan yang bisa diproses.');
+            Http::redirect($back);
+        }
+        if ($total !== (int) Http::input('expected_total')) {
+            Flash::set('error', 'Perkiraan biaya berubah sejak halaman dibuka. Periksa lagi lalu setujui.');
+            Http::redirect($back);
+        }
+        $budget = AiProduction::budget((int) $p['id']);
+        $spent = AiProduction::spent((int) $p['id']);
+        if ($budget <= 0) {
+            Flash::set('error', 'Atur batas anggaran AI proyek ini terlebih dahulu.');
+            Http::redirect($back);
+        }
+        if ($spent + $total > $budget) {
+            Flash::set('error', 'Melebihi batas anggaran: terpakai Rp ' . number_format($spent, 0, ',', '.') . ' + perkiraan Rp ' . number_format($total, 0, ',', '.') . ' > batas Rp ' . number_format($budget, 0, ',', '.') . '.');
+            Http::redirect($back);
+        }
+        try {
+            $bal = AIport::balance()['balance'];
+            if ($bal < $total) {
+                Flash::set('error', 'Saldo AIport (Rp ' . number_format($bal, 0, ',', '.') . ') tidak cukup. Isi saldo di aiport.id.');
+                Http::redirect($back);
+            }
+        } catch (AIportException $e) {
+            Flash::set('error', $e->getMessage());
+            Http::redirect($back);
+        }
+        @set_time_limit(240);
+        $ok = 0;
+        $errors = [];
+        foreach ($items as $it) {
+            try {
+                $kind === 'video'
+                    ? AiProduction::submitVideo($p, $it['scene'], $it['estimate'])
+                    : AiProduction::submitImage($p, $it['scene'], $it['estimate']);
+                $ok++;
+            } catch (AIportException $e) {
+                $errors[] = 'Adegan ' . (int) $it['scene']['scene_number'] . ': ' . $e->getMessage();
+            }
+        }
+        if ($ok) {
+            Flash::set('success', "$ok permintaan " . ($kind === 'video' ? 'video' : 'gambar') . ' dikirim ke AIport. Hasil masuk otomatis ke adegan dalam beberapa menit — halaman adegan menampilkan progresnya.');
+        }
+        foreach (array_slice($errors, 0, 5) as $e) {
+            Flash::set('error', $e);
+        }
+        Http::redirect(count($items) === 1 ? '/projects/' . $uuid . '/scenes/' . $items[0]['scene']['id'] . '#ai' : '/projects/' . $uuid . '/storyboard');
+    }
+
+    /** Status job (JSON) untuk polling halaman adegan. */
+    public function job(string $uuid, string $id): void
+    {
+        $p = $this->project($uuid);
+        $job = Database::one('SELECT * FROM ai_jobs WHERE id = ? AND project_id = ?', [(int) $id, $p['id']]);
+        header('Content-Type: application/json');
+        if (!$job) {
+            http_response_code(404);
+            echo json_encode(['error' => 'not_found']);
+            return;
+        }
+        session_write_close();
+        $job = AiProduction::refresh($job);
+        echo json_encode([
+            'status' => $job['status'],
+            'done' => in_array($job['status'], ['imported', 'failed'], true),
+            'error' => $job['error'],
+            'credits_used' => $job['credits_used'],
+        ]);
+    }
+
+    public function video(string $id): void
+    {
+        $s = Database::one('SELECT s.video_path, p.uuid FROM scenes s JOIN projects p ON p.id = s.project_id WHERE s.id = ?', [(int) $id]);
+        $path = ($s && $s['video_path']) ? Storage::resolve($s['uuid'], $s['video_path']) : null;
+        if (!$path) {
+            http_response_code(404);
+            exit;
+        }
+        Storage::stream($path, (new \finfo(FILEINFO_MIME_TYPE))->file($path) ?: 'video/mp4');
+    }
+
+    // ------------------------------------------------------------------
+
+    /** @return array{0:array,1:array} [item yang akan diproses, yang dilewati + alasan] */
+    private function plan(array $p, string $kind, string $sceneParam, bool $regen): array
+    {
+        $scenes = Scene::forProject((int) $p['id']);
+        if ($sceneParam !== 'all') {
+            $scenes = array_values(array_filter($scenes, fn($s) => (int) $s['id'] === (int) $sceneParam));
+        }
+        $items = $skipped = [];
+        foreach ($scenes as $s) {
+            $n = (int) $s['scene_number'];
+            $pending = (bool) Database::value("SELECT COUNT(*) FROM ai_jobs WHERE scene_id = ? AND kind = ? AND status IN ('pending','processing','done')", [$s['id'], $kind]);
+            if ($pending) {
+                $skipped[] = [$n, 'masih diproses AIport'];
+                continue;
+            }
+            if ($kind === 'image') {
+                if (!Scene::editable($s)) {
+                    $skipped[] = [$n, 'adegan sudah disetujui/terkunci'];
+                    continue;
+                }
+                if ($s['image_id'] && !$regen) {
+                    $skipped[] = [$n, 'sudah punya gambar (centang "buat ulang" bila ingin)'];
+                    continue;
+                }
+                $items[] = ['scene' => $s, 'estimate' => AIport::imagePrice(), 'detail' => '1 gambar ' . AIport::imageResolution()];
+            } else {
+                if (!in_array($s['status'], ['approved', 'completed'], true)) {
+                    $skipped[] = [$n, 'setujui adegan dulu (status: ' . Scene::STATUSES[$s['status']][0] . ')'];
+                    continue;
+                }
+                if (!$s['image_id']) {
+                    $skipped[] = [$n, 'belum ada gambar adegan'];
+                    continue;
+                }
+                if ($s['video_path'] && !$regen) {
+                    $skipped[] = [$n, 'sudah punya video (centang "buat ulang" bila ingin)'];
+                    continue;
+                }
+                $sec = AIport::videoSeconds((int) $s['duration_sec']);
+                $items[] = ['scene' => $s, 'estimate' => AIport::videoPrice($sec), 'detail' => $sec . ' dtk × Rp ' . number_format(AIport::videoPrice(1), 0, ',', '.') . ' (' . AIport::videoResolution() . ')'];
+            }
+        }
+        return [$items, $skipped];
+    }
+
+    private function project(string $uuid): array
+    {
+        $p = Project::findByUuid($uuid);
+        if (!$p || $p['archived_at']) {
+            http_response_code(404);
+            View::render('errors/404', ['title' => 'Proyek tidak ditemukan']);
+            exit;
+        }
+        return $p;
+    }
+}

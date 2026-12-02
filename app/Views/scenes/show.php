@@ -103,6 +103,37 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                 <?php endif; ?>
             </section>
 
+            <section class="card p-5 space-y-3" id="ai">
+                <h3 class="section-title">⚡ Produksi otomatis (AIport)</h3>
+                <?php foreach ($aiJobs as $j): ?>
+                    <div class="rounded-xl bg-ink-850 p-3 text-sm flex items-center gap-3" data-job-poll="<?= url($base . '/ai/jobs/' . $j['id']) ?>">
+                        <span class="spinner !h-5 !w-5 !border-2" data-job-spinner></span>
+                        <span class="flex-1"><?= $j['kind'] === 'video' ? 'Video' : 'Gambar' ?> sedang dibuat (<?= e($j['model']) ?>) · <span data-job-status><?= e($j['status']) ?></span></span>
+                        <span class="text-[11px] text-slate-500">±Rp <?= number_format((int) $j['estimated_idr'], 0, ',', '.') ?></span>
+                    </div>
+                <?php endforeach; ?>
+                <?php if ($s['video_path']): ?>
+                    <div class="space-y-1">
+                        <div class="text-xs text-slate-500">Video adegan</div>
+                        <video controls playsinline preload="metadata" class="w-full max-w-xs rounded-xl bg-black" src="<?= url('/media/scene-video/' . $s['id']) ?>"></video>
+                    </div>
+                <?php endif; ?>
+                <?php if (!$p['archived_at']): ?>
+                <div class="flex flex-wrap gap-2">
+                    <?php if ($editable): ?>
+                        <a class="btn btn-secondary text-sm" href="<?= url($base . '/ai/confirm?kind=image&scene=' . $s['id'] . ($s['image_id'] ? '&regen=1' : '')) ?>">🖼️ <?= $s['image_id'] ? 'Buat ulang gambar' : 'Buat gambar' ?> (AIport)</a>
+                    <?php endif; ?>
+                    <?php if (in_array($st, ['approved', 'completed'], true) && $s['image_id']): ?>
+                        <a class="btn btn-primary text-sm" href="<?= url($base . '/ai/confirm?kind=video&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (AIport)</a>
+                    <?php endif; ?>
+                </div>
+                <p class="text-[11px] text-slate-500">
+                    <?= $editable ? 'Gambar dibuat dari "Prompt gambar" + foto utama aset sebagai referensi. ' : '' ?>
+                    Video hanya untuk adegan yang sudah disetujui dan punya gambar. Selalu ada perkiraan biaya & persetujuan dulu.
+                </p>
+                <?php endif; ?>
+            </section>
+
             <section class="card p-5 space-y-3">
                 <h3 class="section-title">Isi adegan</h3>
                 <div class="text-sm space-y-3">

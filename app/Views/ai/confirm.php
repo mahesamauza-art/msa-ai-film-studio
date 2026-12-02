@@ -1,0 +1,81 @@
+<?php
+$rp = fn(int $v) => 'Rp ' . number_format($v, 0, ',', '.');
+$base = '/projects/' . $p['uuid'];
+$remaining = $budget - $spent;
+$blocked = !$configured || !$items || $budget <= 0 || $total > $remaining || ($balance !== null && $balance < $total);
+?>
+<div class="max-w-2xl space-y-5">
+    <a href="<?= url($sceneParam === 'all' ? $base . '/storyboard' : $base . '/scenes/' . (int) $sceneParam) ?>" class="text-sm text-slate-400 hover:text-white">← Kembali</a>
+
+    <section class="card p-5 sm:p-6 space-y-4">
+        <div>
+            <h2 class="text-lg font-semibold text-white">Buat <?= $kind === 'video' ? 'video' : 'gambar' ?> otomatis dengan AIport</h2>
+            <p class="text-sm text-slate-400"><?= e($modelLabel) ?> · <?= e($resolution) ?> · rasio <?= e($p['aspect_ratio']) ?></p>
+        </div>
+
+        <?php if (!$configured): ?>
+            <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-sm p-4">
+                AIport API key belum diisi. Jalankan di Termius:
+                <code class="block mt-2 break-all">cd /var/www/msa-film-studio && php bin/set-key.php aiport</code>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($items): ?>
+            <div class="overflow-x-auto -mx-2">
+                <table class="table">
+                    <thead><tr><th>Adegan</th><th>Rincian</th><th class="text-right">Perkiraan</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($items as $it): ?>
+                        <tr><td><?= (int) $it['scene']['scene_number'] ?></td><td class="text-xs text-slate-400"><?= e($it['detail']) ?></td><td class="text-right"><?= $rp($it['estimate']) ?></td></tr>
+                    <?php endforeach; ?>
+                    <tr><td colspan="2" class="font-semibold text-white">Total perkiraan</td><td class="text-right font-bold text-white"><?= $rp($total) ?></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        <?php else: ?>
+            <p class="text-sm text-slate-400">Tidak ada adegan yang bisa diproses.</p>
+        <?php endif; ?>
+
+        <?php if ($skipped): ?>
+            <details class="text-xs text-slate-500">
+                <summary class="cursor-pointer"><?= count($skipped) ?> adegan dilewati</summary>
+                <ul class="mt-2 space-y-1"><?php foreach ($skipped as [$n, $why]): ?><li>Adegan <?= (int) $n ?>: <?= e($why) ?></li><?php endforeach; ?></ul>
+            </details>
+        <?php endif; ?>
+
+        <div class="grid grid-cols-2 gap-2 text-center text-sm">
+            <div class="rounded-xl bg-ink-850 p-3"><div class="text-[11px] text-slate-500">Batas anggaran proyek</div><div class="font-semibold <?= $budget > 0 ? 'text-white' : 'text-amber-300' ?>"><?= $budget > 0 ? $rp($budget) : 'belum diatur' ?></div></div>
+            <div class="rounded-xl bg-ink-850 p-3"><div class="text-[11px] text-slate-500">Sudah terpakai</div><div class="font-semibold text-white"><?= $rp($spent) ?></div></div>
+            <div class="rounded-xl bg-ink-850 p-3"><div class="text-[11px] text-slate-500">Sisa anggaran</div><div class="font-semibold <?= $remaining >= $total ? 'text-emerald-300' : 'text-rose-300' ?>"><?= $rp(max(0, $remaining)) ?></div></div>
+            <div class="rounded-xl bg-ink-850 p-3"><div class="text-[11px] text-slate-500">Saldo AIport</div><div class="font-semibold text-white"><?= $balance !== null ? $rp($balance) : '—' ?></div></div>
+        </div>
+        <?php if ($balanceError): ?><p class="text-xs text-rose-300"><?= e($balanceError) ?></p><?php endif; ?>
+
+        <form method="post" action="<?= url($base . '/ai/budget') ?>" class="flex gap-2 items-end">
+            <?= csrf_field() ?>
+            <div class="flex-1"><label class="label">Ubah batas anggaran proyek (Rp)</label><input class="input" name="budget" inputmode="numeric" value="<?= $budget ?: '' ?>" placeholder="mis. 30000"></div>
+            <button class="btn btn-secondary text-sm">Simpan</button>
+        </form>
+
+        <?php if ($items && !$regen && $kind === 'image'): ?>
+            <a class="text-xs text-accent-400" href="<?= url($base . '/ai/confirm?' . http_build_query(['kind' => $kind, 'scene' => $sceneParam, 'regen' => '1'])) ?>">Sertakan adegan yang sudah punya gambar (buat ulang)</a>
+        <?php endif; ?>
+
+        <form method="post" action="<?= url($base . '/ai/run') ?>" class="space-y-3 border-t border-white/5 pt-4" data-loading="Mengirim ke AIport…">
+            <?= csrf_field() ?>
+            <input type="hidden" name="kind" value="<?= e($kind) ?>">
+            <input type="hidden" name="scene" value="<?= e($sceneParam) ?>">
+            <input type="hidden" name="regen" value="<?= $regen ? '1' : '' ?>">
+            <input type="hidden" name="expected_total" value="<?= (int) $total ?>">
+            <label class="flex items-start gap-2 text-sm text-slate-200">
+                <input type="checkbox" name="agree" value="1" required class="mt-0.5">
+                <span>Saya setuju saldo AIport dipotong sekitar <b><?= $rp($total) ?></b> untuk <?= count($items) ?> <?= $kind === 'video' ? 'video' : 'gambar' ?> ini. Biaya sebenarnya dicatat dari AIport.</span>
+            </label>
+            <button class="btn btn-primary w-full justify-center" <?= $blocked ? 'disabled' : '' ?>>Setuju & buat sekarang</button>
+            <?php if ($blocked && $items && $configured): ?>
+                <p class="text-xs text-amber-300"><?= $budget <= 0 ? 'Atur batas anggaran dulu.' : ($total > $remaining ? 'Perkiraan melebihi sisa anggaran — naikkan batas atau kurangi adegan.' : 'Saldo AIport tidak cukup.') ?></p>
+            <?php endif; ?>
+            <p class="text-[11px] text-slate-500">Tarif dari aiport.id/pricing (2 Des 2026) — perkiraan; tagihan asli bisa sedikit berbeda.</p>
+        </form>
+    </section>
+</div>

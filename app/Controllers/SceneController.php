@@ -151,6 +151,7 @@ final class SceneController
             'editable' => Scene::editable($s) && !$p['archived_at'],
             'imageModel' => Gemini::configured() ? Gemini::imageModel() : '',
             'maxMb' => (int) Env::get('UPLOAD_MAX_IMAGE_MB', '10'),
+            'aiJobs' => Database::all("SELECT * FROM ai_jobs WHERE scene_id = ? AND status IN ('pending','processing','done') ORDER BY id DESC", [$s['id']]),
         ]);
     }
 

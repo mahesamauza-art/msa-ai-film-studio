@@ -36,6 +36,21 @@ $target = (int) $p['target_duration_sec'];
                 <span class="badge badge-<?= $c ?>"><?= e($label) ?>: <?= (int) $counts[$k] ?></span>
             <?php endforeach; ?>
         </div>
+        <?php if (!$p['archived_at']):
+            $aiBudget = \App\Services\AiProduction::budget((int) $p['id']);
+            $aiSpent = \App\Services\AiProduction::spent((int) $p['id']); ?>
+            <div class="rounded-xl bg-ink-850 p-3 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="text-slate-300 font-medium">⚡ Produksi otomatis (AIport)</span>
+                    <span class="text-slate-500">Anggaran: Rp <?= number_format($aiSpent, 0, ',', '.') ?> / <?= $aiBudget > 0 ? 'Rp ' . number_format($aiBudget, 0, ',', '.') : 'belum diatur' ?></span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-secondary text-xs">🖼️ Gambar semua adegan</a>
+                    <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video adegan yang disetujui</a>
+                </div>
+                <p class="text-[11px] text-slate-500">Selalu ada halaman perkiraan biaya & persetujuan sebelum saldo dipakai.</p>
+            </div>
+        <?php endif; ?>
     <?php else: ?>
         <p class="text-sm text-slate-400">
             <?= $script

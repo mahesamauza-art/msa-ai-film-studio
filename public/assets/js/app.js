@@ -25,6 +25,25 @@
     el.style.flexBasis = '0';
   });
 
+  // Pantau job AI (AIport) sampai selesai, lalu muat ulang halaman
+  document.querySelectorAll('[data-job-poll]').forEach((box) => {
+    const url = box.dataset.jobPoll;
+    const label = box.querySelector('[data-job-status]');
+    const names = { pending: 'menunggu antrean', processing: 'diproses', done: 'mengunduh hasil', imported: 'selesai', failed: 'gagal' };
+    let tries = 0;
+    const tick = async () => {
+      tries++;
+      try {
+        const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        const j = await r.json();
+        if (label) label.textContent = names[j.status] || j.status;
+        if (j.done) { setTimeout(() => location.reload(), 800); return; }
+      } catch (e) { /* coba lagi */ }
+      if (tries < 240) setTimeout(tick, 5000);
+    };
+    setTimeout(tick, 3000);
+  });
+
   // Tutup flash
   document.querySelectorAll('[data-dismiss]').forEach((b) =>
     b.addEventListener('click', () => b.closest('[data-flash]').remove())

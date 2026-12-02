@@ -21,14 +21,19 @@ chown root:www-data .env && chmod 640 .env
 
 OLD="$(grep -oP "APP_VERSION', '\K[^']+" app/bootstrap.php || echo '?')"
 
-sudo -u www-data php bin/backup.php
-git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
-git fetch -q origin
-if ! git diff --quiet || ! git diff --cached --quiet; then
-  git stash push -q -m "update-$(date +%Y%m%d_%H%M%S)" && ok "Perubahan lokal disimpan di git stash (tidak dihapus)."
+if [[ "${MSA_POST_PULL:-}" != "1" ]]; then
+  sudo -u www-data php bin/backup.php
+  git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
+  git fetch -q origin
+  if ! git diff --quiet || ! git diff --cached --quiet; then
+    git stash push -q -m "update-$(date +%Y%m%d_%H%M%S)" && ok "Perubahan lokal disimpan di git stash (tidak dihapus)."
+  fi
+  git pull -q --ff-only origin main
+  ok "Kode terbaru diambil."
+  # Lanjutkan dengan versi skrip yang baru diambil
+  MSA_POST_PULL=1 MSA_OLD_VERSION="$OLD" exec bash "$APP_DIR/deploy/update.sh"
 fi
-git pull -q --ff-only origin main
-ok "Kode terbaru diambil."
+OLD="${MSA_OLD_VERSION:-$OLD}"
 
 sudo -u www-data php bin/migrate.php
 
@@ -38,6 +43,12 @@ chmod -R u+rwX,g+rwX,o-rwx storage
 chown root:www-data .env && chmod 640 .env
 chmod 755 deploy/*.sh
 systemctl reload php8.3-fpm 2>/dev/null || true
+
+# Cron: cek hasil gambar/video AIport tiap menit (aman bila AIport belum dipakai)
+cat > /etc/cron.d/msa-film-jobs <<CRON
+* * * * * www-data php $APP_DIR/bin/poll-jobs.php >/dev/null 2>&1
+CRON
+chmod 644 /etc/cron.d/msa-film-jobs
 
 NEW="$(grep -oP "APP_VERSION', '\K[^']+" app/bootstrap.php || echo '?')"
 trap - ERR

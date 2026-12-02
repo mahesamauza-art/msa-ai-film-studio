@@ -103,6 +103,70 @@ $purposeLabel = [
         <?php endif; ?>
     </section>
 
+    <?php $a = $aiport; $rp = fn($v) => 'Rp ' . number_format((int) $v, 0, ',', '.'); ?>
+    <section class="card p-5 sm:p-6 space-y-4" id="aiport">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+                <h2 class="font-semibold text-white">AIport</h2>
+                <p class="text-sm text-slate-400">Gambar & video adegan otomatis (bayar per pemakaian, rupiah)</p>
+            </div>
+            <span class="badge <?= $a['configured'] ? 'badge-emerald' : 'badge-amber' ?>"><?= $a['configured'] ? 'Terkonfigurasi' : 'Belum diisi' ?></span>
+        </div>
+        <?php if (!$a['configured']): ?>
+            <p class="text-sm text-slate-400">Isi key di Termius: <code class="text-accent-300 break-all">cd /var/www/msa-film-studio && php bin/set-key.php aiport</code></p>
+        <?php else: ?>
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="post" action="<?= url('/api-connections/aiport/balance') ?>"><?= csrf_field() ?><button class="btn btn-secondary text-sm">Cek saldo & koneksi</button></form>
+                <span class="text-xs text-slate-500">Terpakai 30 hari: <?= $rp($a['spent30']) ?></span>
+            </div>
+        <?php endif; ?>
+        <form method="post" action="<?= url('/api-connections/aiport') ?>" class="grid sm:grid-cols-2 gap-3">
+            <?= csrf_field() ?>
+            <div>
+                <label class="label">Model gambar</label>
+                <select class="input" name="image_model">
+                    <?php foreach (\App\Services\AIport::IMAGE_MODELS as $id => [$label, , $price]): ?><option value="<?= e($id) ?>" <?= $id === $a['imageModel'] ? 'selected' : '' ?>><?= e($label) ?> — <?= $rp($price['1k']) ?>/gambar</option><?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="label">Resolusi gambar</label>
+                <select class="input" name="image_resolution"><?php foreach (['1k', '2k', '4k'] as $r): ?><option <?= $r === $a['imageRes'] ? 'selected' : '' ?>><?= $r ?></option><?php endforeach; ?></select>
+            </div>
+            <div>
+                <label class="label">Model video</label>
+                <select class="input" name="video_model">
+                    <?php foreach (\App\Services\AIport::VIDEO_MODELS as $id => [$label, , $price]): ?><option value="<?= e($id) ?>" <?= $id === $a['videoModel'] ? 'selected' : '' ?>><?= e($label) ?> — mulai <?= $rp(min($price)) ?>/dtk</option><?php endforeach; ?>
+                </select>
+            </div>
+            <div>
+                <label class="label">Resolusi video</label>
+                <select class="input" name="video_resolution"><?php foreach (['480p', '720p', '1080p'] as $r): ?><option <?= $r === $a['videoRes'] ? 'selected' : '' ?>><?= $r ?></option><?php endforeach; ?></select>
+            </div>
+            <div class="sm:col-span-2 flex items-center gap-3">
+                <button class="btn btn-primary text-sm">Simpan pengaturan AIport</button>
+                <span class="text-[11px] text-slate-500">Tarif dari aiport.id/pricing (2 Des 2026), dipakai untuk perkiraan.</span>
+            </div>
+        </form>
+        <?php if ($a['jobs']): ?>
+            <div class="overflow-x-auto -mx-2">
+                <table class="table text-xs">
+                    <thead><tr><th>Waktu</th><th>Adegan</th><th>Jenis</th><th>Status</th><th>Biaya</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($a['jobs'] as $j): ?>
+                        <tr>
+                            <td class="whitespace-nowrap"><?= e(time_ago($j['created_at'])) ?></td>
+                            <td><?= $j['scene_number'] !== null ? (int) $j['scene_number'] : '—' ?></td>
+                            <td><?= $j['kind'] === 'video' ? 'Video' : 'Gambar' ?></td>
+                            <td><?= e(['imported' => 'Selesai', 'failed' => 'Gagal', 'done' => 'Mengunduh', 'processing' => 'Diproses', 'pending' => 'Antre'][$j['status']] ?? $j['status']) ?></td>
+                            <td><?= $j['credits_used'] !== null ? $rp($j['credits_used']) : '±' . $rp($j['estimated_idr']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+
     <div class="grid sm:grid-cols-2 gap-4">
         <?php foreach ($connections as $c):
             [$badge, $cls] = match ($c['configured']) {

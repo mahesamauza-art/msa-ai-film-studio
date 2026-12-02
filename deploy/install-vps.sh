@@ -294,7 +294,9 @@ cat > /etc/cron.d/msa-film-backup <<EOF
 45 3 * * * www-data find $APP_DIR/storage/backups -maxdepth 1 -name 'backup_*.sql*' -mtime +30 -delete
 EOF
 chmod 644 /etc/cron.d/msa-film-backup
-ok "Backup database harian terjadwal."
+echo "* * * * * www-data php $APP_DIR/bin/poll-jobs.php >/dev/null 2>&1" > /etc/cron.d/msa-film-jobs
+chmod 644 /etc/cron.d/msa-film-jobs
+ok "Backup database harian & pengecekan hasil AI terjadwal."
 
 # ---------------------------------------------------------------
 # 9. HTTPS (Let's Encrypt) jika DNS sudah mengarah ke VPS ini

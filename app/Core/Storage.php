@@ -63,14 +63,46 @@ final class Storage
 
     public static function stream(string $path, string $mime, ?string $downloadName = null): never
     {
+        $size = filesize($path);
+        $start = 0;
+        $end = $size - 1;
         header('Content-Type: ' . $mime);
-        header('Content-Length: ' . filesize($path));
+        header('Accept-Ranges: bytes');
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, max-age=3600');
         if ($downloadName !== null) {
             header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', $downloadName) . '"');
         }
-        readfile($path);
+        // Dukungan Range agar video bisa diputar & digeser di HP
+        if (preg_match('/^bytes=(\d*)-(\d*)$/', $_SERVER['HTTP_RANGE'] ?? '', $m)) {
+            if ($m[1] === '' && $m[2] !== '') {
+                $start = max(0, $size - (int) $m[2]);
+            } else {
+                $start = (int) $m[1];
+                if ($m[2] !== '') {
+                    $end = min($end, (int) $m[2]);
+                }
+            }
+            if ($start > $end || $start >= $size) {
+                http_response_code(416);
+                header("Content-Range: bytes */$size");
+                exit;
+            }
+            http_response_code(206);
+            header("Content-Range: bytes $start-$end/$size");
+        }
+        $length = $end - $start + 1;
+        header('Content-Length: ' . $length);
+        $fh = fopen($path, 'rb');
+        fseek($fh, $start);
+        $left = $length;
+        while ($left > 0 && !feof($fh)) {
+            $chunk = fread($fh, (int) min(1048576, $left));
+            echo $chunk;
+            $left -= strlen($chunk);
+            flush();
+        }
+        fclose($fh);
         exit;
     }
 }

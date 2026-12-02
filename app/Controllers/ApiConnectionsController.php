@@ -13,6 +13,8 @@ use App\Core\View;
 use App\Models\Setting;
 use App\Services\Gemini;
 use App\Services\GeminiException;
+use App\Services\AIport;
+use App\Services\AIportException;
 
 final class ApiConnectionsController
 {
@@ -34,6 +36,13 @@ final class ApiConnectionsController
                 'models' => Gemini::cachedModels(),
                 'usage' => $usage,
                 'recent' => Database::all("SELECT * FROM ai_requests WHERE provider = 'gemini' ORDER BY id DESC LIMIT 8"),
+            ],
+            'aiport' => [
+                'configured' => AIport::configured(),
+                'imageModel' => AIport::imageModel(), 'imageRes' => AIport::imageResolution(),
+                'videoModel' => AIport::videoModel(), 'videoRes' => AIport::videoResolution(),
+                'spent30' => (int) Database::value("SELECT COALESCE(SUM(credits_used),0) FROM ai_jobs WHERE provider='aiport' AND refunded = 0 AND created_at >= (NOW() - INTERVAL 30 DAY)"),
+                'jobs' => Database::all("SELECT j.*, s.scene_number FROM ai_jobs j LEFT JOIN scenes s ON s.id = j.scene_id WHERE j.provider='aiport' ORDER BY j.id DESC LIMIT 8"),
             ],
             'connections' => [
                 [
@@ -107,5 +116,39 @@ final class ApiConnectionsController
             default => 'Model Gemini utama: ' . ($m ?: Gemini::textModel() . ' (bawaan)'),
         });
         Http::redirect('/api-connections');
+    }
+
+    public function saveAiport(): void
+    {
+        $im = Http::input('image_model');
+        $ir = Http::input('image_resolution');
+        $vm = Http::input('video_model');
+        $vr = Http::input('video_resolution');
+        if (isset(AIport::IMAGE_MODELS[$im])) {
+            Setting::set('aiport_image_model', $im);
+        }
+        if (in_array($ir, ['1k', '2k', '4k'], true)) {
+            Setting::set('aiport_image_resolution', $ir);
+        }
+        if (isset(AIport::VIDEO_MODELS[$vm])) {
+            Setting::set('aiport_video_model', $vm);
+            if (isset(AIport::VIDEO_MODELS[$vm][2][$vr])) {
+                Setting::set('aiport_video_resolution', $vr);
+            }
+        }
+        Audit::log('settings_updated', 'settings', null, ['aiport' => compact('im', 'ir', 'vm', 'vr')]);
+        Flash::set('success', 'Pengaturan AIport disimpan.');
+        Http::redirect('/api-connections#aiport');
+    }
+
+    public function aiportBalance(): void
+    {
+        try {
+            $b = AIport::balance();
+            Flash::set('success', 'Koneksi AIport berhasil. Saldo: Rp ' . number_format($b['balance'], 0, ',', '.'));
+        } catch (AIportException $e) {
+            Flash::set('error', $e->getMessage());
+        }
+        Http::redirect('/api-connections#aiport');
     }
 }

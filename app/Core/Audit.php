@@ -60,6 +60,8 @@ final class Audit
             'scene_updated' => 'Adegan disunting',
             'scene_status' => 'Status adegan diubah',
             'scene_image' => 'Gambar adegan ditambahkan',
+            'ai_job_submitted' => 'Pekerjaan AIport dikirim',
+            'ai_budget_set' => 'Anggaran AI diatur',
         ][$action] ?? $action;
     }
 }

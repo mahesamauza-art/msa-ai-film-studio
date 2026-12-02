@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\AiController;
 use App\Controllers\ApiConnectionsController;
 use App\Controllers\AssetController;
 use App\Controllers\AuditController;
@@ -92,6 +93,13 @@ $r->post('/projects/{uuid}/scenes/{id:\d+}/image/ai', [SceneController::class, '
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image/{img:\d+}/use', [SceneController::class, 'useImage']);
 $r->get('/media/scene/{id:\d+}/{img:\d+}', [SceneController::class, 'media']);
 
+// Produksi otomatis via AIport
+$r->post('/projects/{uuid}/ai/budget', [AiController::class, 'budget']);
+$r->get('/projects/{uuid}/ai/confirm', [AiController::class, 'confirm']);
+$r->post('/projects/{uuid}/ai/run', [AiController::class, 'run']);
+$r->get('/projects/{uuid}/ai/jobs/{id:\d+}', [AiController::class, 'job']);
+$r->get('/media/scene-video/{id:\d+}', [AiController::class, 'video']);
+
 // Modul fase berikutnya
 $r->get('/module/{slug}', [ModuleController::class, 'show']);
 
@@ -99,6 +107,8 @@ $r->get('/module/{slug}', [ModuleController::class, 'show']);
 $r->get('/api-connections', [ApiConnectionsController::class, 'index']);
 $r->post('/api-connections/gemini/test', [ApiConnectionsController::class, 'testGemini']);
 $r->post('/api-connections/gemini/model', [ApiConnectionsController::class, 'saveGeminiModel']);
+$r->post('/api-connections/aiport', [ApiConnectionsController::class, 'saveAiport']);
+$r->post('/api-connections/aiport/balance', [ApiConnectionsController::class, 'aiportBalance']);
 $r->get('/settings', [SettingsController::class, 'index']);
 $r->post('/settings/general', [SettingsController::class, 'saveGeneral']);
 $r->post('/settings/password', [SettingsController::class, 'changePassword']);
