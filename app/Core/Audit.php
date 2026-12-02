@@ -56,6 +56,10 @@ final class Audit
             'asset_detached' => 'Aset dilepas dari proyek',
             'asset_imported' => 'Aset diimpor dari outline',
             'asset_ai_described' => 'Aset diisi AI dari foto',
+            'scenes_breakdown' => 'Naskah dipecah jadi adegan',
+            'scene_updated' => 'Adegan disunting',
+            'scene_status' => 'Status adegan diubah',
+            'scene_image' => 'Gambar adegan ditambahkan',
         ][$action] ?? $action;
     }
 }

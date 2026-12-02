@@ -41,6 +41,7 @@ $archived = $p['archived_at'] !== null;
             </div>
             <div class="flex flex-wrap gap-2 mt-auto pt-2">
                 <a href="<?= url('/projects/' . $p['uuid'] . '/script') ?>" class="btn btn-primary text-sm">✨ AI Scriptwriter</a>
+                <a href="<?= url('/projects/' . $p['uuid'] . '/storyboard') ?>" class="btn btn-secondary text-sm">🎬 Storyboard</a>
                 <a href="<?= url('/projects/' . $p['uuid'] . '/edit') ?>" class="btn btn-secondary text-sm"><?= icon('M4 20h4L19 9l-4-4L4 16v4z', 'w-4 h-4') ?> Edit</a>
                 <?php if (!$archived): ?>
                     <form method="post" action="<?= url('/projects/' . $p['uuid'] . '/archive') ?>" data-confirm="Arsipkan proyek ini? Data dan file tidak dihapus dan bisa dipulihkan kapan saja.">
@@ -96,7 +97,7 @@ $archived = $p['archived_at'] !== null;
             <?php foreach ($assets as $t => $list): if (!$list) continue; ?>
                 <div class="mb-3">
                     <div class="text-xs text-slate-500 mb-2"><?= e($typeCfg[$t]['label']) ?> (<?= count($list) ?>)</div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                         <?php foreach ($list as $as): ?>
                             <div class="rounded-xl bg-ink-850 border border-white/5 p-2 flex items-center gap-2">
                                 <a href="<?= url('/' . $typeCfg[$t]['slug'] . '/' . $as['id']) ?>" class="flex items-center gap-2 min-w-0 flex-1">

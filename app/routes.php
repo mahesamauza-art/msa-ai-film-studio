@@ -10,6 +10,7 @@ use App\Controllers\InstallController;
 use App\Controllers\MediaController;
 use App\Controllers\ModuleController;
 use App\Controllers\ProjectController;
+use App\Controllers\SceneController;
 use App\Controllers\ScriptwriterController;
 use App\Controllers\SettingsController;
 use App\Core\Router;
@@ -76,6 +77,20 @@ $r->post("/$S/{id:\d+}/archive", [AssetController::class, 'archive']);
 $r->post("/$S/{id:\d+}/restore", [AssetController::class, 'restore']);
 $r->post("/$S/{id:\d+}/attach", [AssetController::class, 'attach']);
 $r->post("/$S/{id:\d+}/describe", [AssetController::class, 'describe']);
+
+// Storyboard, Scene Manager, Image Studio (PHASE 4)
+$r->get('/{mode:storyboard|scenes|images}', [SceneController::class, 'picker']);
+$r->get('/projects/{uuid}/storyboard', [SceneController::class, 'storyboard']);
+$r->get('/projects/{uuid}/scenes', [SceneController::class, 'index']);
+$r->post('/projects/{uuid}/scenes/breakdown', [SceneController::class, 'breakdown']);
+$r->get('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'show']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'save']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}/rebuild', [SceneController::class, 'rebuild']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}/status', [SceneController::class, 'status']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}/image', [SceneController::class, 'uploadImage']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}/image/ai', [SceneController::class, 'generateImage']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}/image/{img:\d+}/use', [SceneController::class, 'useImage']);
+$r->get('/media/scene/{id:\d+}/{img:\d+}', [SceneController::class, 'media']);
 
 // Modul fase berikutnya
 $r->get('/module/{slug}', [ModuleController::class, 'show']);

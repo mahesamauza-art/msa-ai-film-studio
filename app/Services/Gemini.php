@@ -28,6 +28,71 @@ final class Gemini
         return Setting::get('gemini_model_text') ?: (Env::get('GEMINI_MODEL_TEXT') ?: self::DEFAULT_MODEL);
     }
 
+    public static function imageModel(): string
+    {
+        return Setting::get('gemini_model_image') ?: (Env::get('GEMINI_MODEL_IMAGE') ?: '');
+    }
+
+    /**
+     * Buat gambar dengan model gambar Gemini (opsional). Foto referensi aset dikirim
+     * bersama prompt agar tokoh/lokasi/properti mengikuti desain yang terkunci.
+     * @param array<int, array{0:string,1:string}> $refs [mime, path]
+     * @return array{mime:string, bytes:string, model:string, request_id:int}
+     * @throws GeminiException
+     */
+    public static function generateImage(string $prompt, array $refs, string $aspectRatio, ?int $projectId): array
+    {
+        if (!self::configured()) {
+            throw new GeminiException('Gemini API key belum diisi.');
+        }
+        $model = self::imageModel();
+        if ($model === '') {
+            throw new GeminiException('Model gambar belum dipilih. Atur "Model gambar" di menu API Connections.');
+        }
+        $parts = [];
+        foreach (array_slice($refs, 0, 6) as [$mime, $path]) {
+            $parts[] = ['inline_data' => ['mime_type' => $mime, 'data' => base64_encode((string) file_get_contents($path))]];
+        }
+        $parts[] = ['text' => ($refs ? 'Gambar-gambar terlampir adalah referensi desain tetap (karakter/lokasi/properti). Ikuti desainnya persis.' . "\n\n" : '') . $prompt];
+        $body = [
+            'contents' => [['role' => 'user', 'parts' => $parts]],
+            'generationConfig' => [
+                'responseModalities' => ['TEXT', 'IMAGE'],
+                'imageConfig' => ['aspectRatio' => $aspectRatio],
+            ],
+        ];
+        $started = microtime(true);
+        $attempt = 0;
+        do {
+            $attempt++;
+            [$code, $resp, $err] = self::post('/models/' . rawurlencode($model) . ':generateContent', $body);
+            $retry = $attempt < 2 && ($err !== '' || in_array($code, [429, 500, 502, 503, 504], true));
+            if ($retry) {
+                sleep(3);
+            }
+        } while ($retry);
+        $ms = (int) ((microtime(true) - $started) * 1000);
+        if ($err !== '' || $code !== 200) {
+            $msg = self::errorMessage($code, $resp, $err, $model);
+            self::log($projectId, $model, 'scene_image', 'error', $code ?: null, null, null, $ms, $msg);
+            throw new GeminiException($msg);
+        }
+        $data = json_decode($resp, true) ?: [];
+        foreach ($data['candidates'][0]['content']['parts'] ?? [] as $part) {
+            $inline = $part['inlineData'] ?? $part['inline_data'] ?? null;
+            if ($inline && !empty($inline['data'])) {
+                $mime = (string) ($inline['mimeType'] ?? $inline['mime_type'] ?? 'image/png');
+                $id = self::log($projectId, $model, 'scene_image', 'success', 200,
+                    (int) ($data['usageMetadata']['promptTokenCount'] ?? 0), (int) ($data['usageMetadata']['candidatesTokenCount'] ?? 0), $ms, null);
+                return ['mime' => $mime, 'bytes' => (string) base64_decode($inline['data']), 'model' => $model, 'request_id' => $id];
+            }
+        }
+        $reason = $data['candidates'][0]['finishReason'] ?? ($data['promptFeedback']['blockReason'] ?? '');
+        $msg = 'Model "' . $model . '" tidak mengembalikan gambar' . ($reason ? " ($reason)" : '') . '. Pastikan model yang dipilih adalah model gambar, atau ubah prompt.';
+        self::log($projectId, $model, 'scene_image', 'error', 200, null, null, $ms, $msg);
+        throw new GeminiException($msg);
+    }
+
     public static function fallbackModel(): string
     {
         return Setting::get('gemini_model_fallback');

@@ -53,7 +53,7 @@ final class Catalog
     ];
 
     /** Fase yang sudah dibangun & diuji. Naikkan saat fase berikutnya rilis. */
-    public const CURRENT_PHASE = 3;
+    public const CURRENT_PHASE = 4;
 
     public static function menu(): array
     {
@@ -65,9 +65,9 @@ final class Catalog
             ['Character Studio', '/characters', 3, 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0'],
             ['Location Studio', '/locations', 3, 'M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zm0-9a3 3 0 100-6 3 3 0 000 6z'],
             ['Prop Library', '/props', 3, 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8'],
-            ['Storyboard', '/module/storyboard', 4, 'M3 5h8v6H3zM13 5h8v6h-8zM3 13h8v6H3zM13 13h8v6h-8z'],
-            ['Scene Manager', '/module/scenes', 4, 'M4 6h16M4 12h10M4 18h7'],
-            ['Image Studio', '/module/images', 4, 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5'],
+            ['Storyboard', '/storyboard', 4, 'M3 5h8v6H3zM13 5h8v6h-8zM3 13h8v6H3zM13 13h8v6h-8z'],
+            ['Scene Manager', '/scenes', 4, 'M4 6h16M4 12h10M4 18h7'],
+            ['Image Studio', '/images', 4, 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5'],
             ['Flow Assistant', '/module/flow', 6, 'M5 4l14 8-14 8V4z'],
             ['Voice Studio', '/module/voice', 5, 'M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3'],
             ['Sound Studio', '/module/sound', 5, 'M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zm12-2a3 3 0 11-6 0 3 3 0 016 0z'],
@@ -80,9 +80,6 @@ final class Catalog
 
     /** Info modul yang dibangun di fase berikutnya (untuk halaman jujur "belum tersedia"). */
     public const MODULES = [
-        'storyboard' => ['Storyboard', 4, 'Naskah dipecah menjadi panel storyboard yang terhubung ke karakter, lokasi, dan properti terkunci.', ['Panel per scene', 'Timeline scene', 'Tautan ke aset terkunci']],
-        'scenes' => ['Scene Manager', 4, 'Kelola scene dengan 6 status. Scene yang sudah disetujui tidak diubah otomatis.', ['Draft → Waiting Approval → Approved → Generating → Completed / Revision Required', 'Revisi satu scene tidak mengubah scene lain', 'Riwayat versi per scene']],
-        'images' => ['Image Studio', 4, 'Prompt gambar referensi per scene, generate via Gemini jika model mendukung, atau unggah manual.', ['Prompt gambar yang menyuntikkan aset terkunci', 'Generate / unggah gambar', 'Preview & pilih gambar utama']],
         'flow' => ['Flow Assistant', 6, 'Sistem semiotomatis: aplikasi menyiapkan prompt, Anda membuat video di Google Flow, lalu mengunggah hasilnya. Tidak memakai API tidak resmi.', ['Paket prompt per scene + gambar referensi', 'Instruksi kamera, durasi, gerakan', 'Salin prompt & buka Google Flow', 'Upload & preview hasil video']],
         'voice' => ['Voice Studio', 5, 'ElevenLabs Text-to-Speech untuk setiap karakter, dialog dibuat per baris agar mudah diperbaiki.', ['Voice ID per karakter', 'Bahasa, kecepatan, emosi', 'Preview, generate, unduh', 'Simpan audio per scene']],
         'sound' => ['Sound Studio', 5, 'Narasi, efek suara (SFX), dan musik latar per scene.', ['SFX ElevenLabs', 'Upload musik berlisensi', 'Audio per scene']],

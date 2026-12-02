@@ -1,0 +1,46 @@
+<?php
+use App\Models\Scene;
+
+$base = '/projects/' . $p['uuid'];
+$target = (int) $p['target_duration_sec'];
+?>
+<section class="card p-5 mb-5 space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-lg font-semibold text-white"><?= e($p['title']) ?></h2>
+            <p class="text-xs text-slate-500"><?= count($scenes) ?> adegan · total <?= (int) $total ?> dtk dari target <?= $target ?> dtk · <?= e($p['aspect_ratio']) ?></p>
+        </div>
+        <?php if (!$p['archived_at']): ?>
+            <?php if ($script): ?>
+                <form method="post" action="<?= url($base . '/scenes/breakdown') ?>" data-confirm="<?= $scenes ? 'Perbarui adegan dari naskah v' . (int) $script['version'] . '? Hanya adegan berstatus Draft/Perlu revisi yang diperbarui; adegan yang sudah disetujui TIDAK diubah.' : 'Pecah naskah v' . (int) $script['version'] . ' menjadi adegan?' ?>">
+                    <?= csrf_field() ?>
+                    <button class="btn <?= $scenes ? 'btn-secondary' : 'btn-primary' ?> text-sm"><?= $scenes ? '↻ Perbarui dari naskah v' : '✂️ Pecah naskah v' ?><?= (int) $script['version'] ?> jadi adegan</button>
+                </form>
+            <?php else: ?>
+                <a href="<?= url($base . '/script?tab=script') ?>" class="btn btn-secondary text-sm">Setujui naskah dulu →</a>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($scenes): ?>
+        <div class="flex h-3 rounded-full overflow-hidden bg-white/5" title="Timeline adegan">
+            <?php
+            $colors = ['draft' => 'bg-slate-500', 'waiting_approval' => 'bg-amber-500', 'approved' => 'bg-emerald-500', 'generating' => 'bg-sky-500', 'completed' => 'bg-indigo-500', 'revision_required' => 'bg-violet-500'];
+            $sum = max(1, $total);
+            foreach ($scenes as $s): ?>
+                <a href="<?= url($base . '/scenes/' . $s['id']) ?>" class="scene-seg <?= $colors[$s['status']] ?> border-r border-ink-950" data-flex="<?= (int) $s['duration_sec'] ?>" title="Adegan <?= (int) $s['scene_number'] ?> · <?= (int) $s['duration_sec'] ?> dtk"></a>
+            <?php endforeach; ?>
+        </div>
+        <div class="flex flex-wrap gap-2 text-[11px]">
+            <?php foreach (Scene::STATUSES as $k => [$label, $c]): if (!$counts[$k]) continue; ?>
+                <span class="badge badge-<?= $c ?>"><?= e($label) ?>: <?= (int) $counts[$k] ?></span>
+            <?php endforeach; ?>
+        </div>
+    <?php else: ?>
+        <p class="text-sm text-slate-400">
+            <?= $script
+                ? 'Belum ada adegan. Ketuk "Pecah naskah" — aplikasi membaca naskah yang disetujui, membuat satu kartu per ADEGAN, menyalin dialog persis, memasang karakter/lokasi/properti yang cocok, dan menyusun prompt gambar & video. Tidak memakai kuota AI.'
+                : 'Belum ada naskah yang disetujui. Setujui naskah di AI Scriptwriter terlebih dahulu.' ?>
+        </p>
+    <?php endif; ?>
+</section>

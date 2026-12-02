@@ -30,6 +30,7 @@ final class ApiConnectionsController
                 'configured' => Gemini::configured(),
                 'model' => Gemini::textModel(),
                 'fallback' => Gemini::fallbackModel(),
+                'image' => Gemini::imageModel(),
                 'models' => Gemini::cachedModels(),
                 'usage' => $usage,
                 'recent' => Database::all("SELECT * FROM ai_requests WHERE provider = 'gemini' ORDER BY id DESC LIMIT 8"),
@@ -87,7 +88,7 @@ final class ApiConnectionsController
 
     public function saveGeminiModel(): void
     {
-        $which = Http::input('which') === 'fallback' ? 'gemini_model_fallback' : 'gemini_model_text';
+        $which = ['fallback' => 'gemini_model_fallback', 'image' => 'gemini_model_image'][Http::input('which')] ?? 'gemini_model_text';
         $m = Http::input('model');
         if ($m !== '' && !preg_match('/^[A-Za-z0-9.\-_]{1,80}$/', $m)) {
             Flash::set('error', 'Nama model tidak valid.');
@@ -100,9 +101,11 @@ final class ApiConnectionsController
         }
         Setting::set($which, $m);
         Audit::log('settings_updated', 'settings', null, [$which => $m]);
-        Flash::set('success', $which === 'gemini_model_fallback'
-            ? 'Model cadangan: ' . ($m ?: 'tidak ada')
-            : 'Model Gemini utama: ' . ($m ?: Gemini::textModel() . ' (bawaan)'));
+        Flash::set('success', match ($which) {
+            'gemini_model_fallback' => 'Model cadangan: ' . ($m ?: 'tidak ada'),
+            'gemini_model_image' => 'Model gambar: ' . ($m ?: 'tidak ada (unggah manual saja)'),
+            default => 'Model Gemini utama: ' . ($m ?: Gemini::textModel() . ' (bawaan)'),
+        });
         Http::redirect('/api-connections');
     }
 }

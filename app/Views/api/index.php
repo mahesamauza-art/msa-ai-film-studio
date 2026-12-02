@@ -4,7 +4,7 @@ $u = $g['usage'];
 $purposeLabel = [
     'script_idea' => 'Ide cerita', 'script_outline' => 'Outline', 'script_full' => 'Naskah',
     'script_revise_outline' => 'Revisi outline', 'script_revise_script' => 'Revisi naskah', 'list_models' => 'Tes koneksi',
-    'asset_import' => 'Impor aset dari outline', 'asset_describe' => 'Baca foto aset',
+    'asset_import' => 'Impor aset dari outline', 'asset_describe' => 'Baca foto aset', 'scene_image' => 'Gambar adegan',
 ];
 ?>
 <div class="max-w-4xl space-y-6">
@@ -63,6 +63,19 @@ $purposeLabel = [
                     </select>
                     <button class="btn btn-secondary text-sm justify-center">Simpan cadangan</button>
                 </div>
+            </form>
+
+            <form method="post" action="<?= url('/api-connections/gemini/model') ?>" class="space-y-2">
+                <?= csrf_field() ?><input type="hidden" name="which" value="image">
+                <label class="label" for="imgmodel">Model gambar <span class="text-slate-500 font-normal">(opsional — untuk tombol "Buat gambar" di adegan)</span></label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select class="input" id="imgmodel" name="model">
+                        <option value="">— Tidak dipakai (unggah gambar dari Flow) —</option>
+                        <?php foreach ($g['models'] as $m): if (!preg_match('/image|banana/i', $m)) continue; ?><option value="<?= e($m) ?>" <?= $m === $g['image'] ? 'selected' : '' ?>><?= e($m) ?></option><?php endforeach; ?>
+                    </select>
+                    <button class="btn btn-secondary text-sm justify-center">Simpan model gambar</button>
+                </div>
+                <p class="text-[11px] text-slate-500">Pembuatan gambar mungkin tidak tersedia di Free tier atau memakai kuota lebih besar.</p>
             </form>
             <?php endif; ?>
 

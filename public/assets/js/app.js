@@ -19,6 +19,12 @@
     requestAnimationFrame(() => { el.style.width = w + '%'; });
   });
 
+  // Lebar segmen timeline adegan sesuai durasi
+  document.querySelectorAll('.scene-seg[data-flex]').forEach((el) => {
+    el.style.flexGrow = String(parseInt(el.dataset.flex, 10) || 1);
+    el.style.flexBasis = '0';
+  });
+
   // Tutup flash
   document.querySelectorAll('[data-dismiss]').forEach((b) =>
     b.addEventListener('click', () => b.closest('[data-flash]').remove())
