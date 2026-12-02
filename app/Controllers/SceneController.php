@@ -47,6 +47,7 @@ final class SceneController
             'counts' => Scene::counts((int) $p['id']),
             'script' => Script::activeApproved((int) $p['id'], 'script'),
             'total' => array_sum(array_column($scenes, 'duration_sec')),
+            'aiJobs' => array_column(Database::all("SELECT * FROM ai_jobs WHERE project_id = ? AND status IN ('pending','processing','done') ORDER BY id", [$p['id']]), null, 'scene_id'),
         ]);
     }
 

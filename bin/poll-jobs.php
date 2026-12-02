@@ -9,9 +9,11 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Core\Database;
+use App\Models\Setting;
 use App\Services\AIport;
 use App\Services\AiProduction;
 
+Setting::set('aiport_poll_last', date('Y-m-d H:i:s'));
 if (!AIport::configured()) {
     exit(0);
 }

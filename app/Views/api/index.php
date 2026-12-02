@@ -118,6 +118,10 @@ $purposeLabel = [
             <div class="flex flex-wrap items-center gap-2">
                 <form method="post" action="<?= url('/api-connections/aiport/balance') ?>"><?= csrf_field() ?><button class="btn btn-secondary text-sm">Cek saldo & koneksi</button></form>
                 <span class="text-xs text-slate-500">Terpakai 30 hari: <?= $rp($a['spent30']) ?></span>
+                <?php $pollOk = $a['pollLast'] && (time() - strtotime($a['pollLast'])) < 300; ?>
+                <span class="text-xs <?= $pollOk ? 'text-emerald-300' : 'text-amber-300' ?>">
+                    Pengecek hasil otomatis: <?= $pollOk ? 'aktif (' . e(time_ago($a['pollLast'])) . ')' : 'belum aktif — jalankan deploy/update.sh sekali lagi' ?>
+                </span>
             </div>
         <?php endif; ?>
         <form method="post" action="<?= url('/api-connections/aiport') ?>" class="grid sm:grid-cols-2 gap-3">

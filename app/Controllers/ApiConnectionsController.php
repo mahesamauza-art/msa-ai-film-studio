@@ -41,6 +41,7 @@ final class ApiConnectionsController
                 'configured' => AIport::configured(),
                 'imageModel' => AIport::imageModel(), 'imageRes' => AIport::imageResolution(),
                 'videoModel' => AIport::videoModel(), 'videoRes' => AIport::videoResolution(),
+                'pollLast' => Setting::get('aiport_poll_last'),
                 'spent30' => (int) Database::value("SELECT COALESCE(SUM(credits_used),0) FROM ai_jobs WHERE provider='aiport' AND refunded = 0 AND created_at >= (NOW() - INTERVAL 30 DAY)"),
                 'jobs' => Database::all("SELECT j.*, s.scene_number FROM ai_jobs j LEFT JOIN scenes s ON s.id = j.scene_id WHERE j.provider='aiport' ORDER BY j.id DESC LIMIT 8"),
             ],

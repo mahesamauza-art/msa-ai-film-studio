@@ -109,7 +109,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                     <div class="rounded-xl bg-ink-850 p-3 text-sm flex items-center gap-3" data-job-poll="<?= url($base . '/ai/jobs/' . $j['id']) ?>">
                         <span class="spinner !h-5 !w-5 !border-2" data-job-spinner></span>
                         <span class="flex-1"><?= $j['kind'] === 'video' ? 'Video' : 'Gambar' ?> sedang dibuat (<?= e($j['model']) ?>) · <span data-job-status><?= e($j['status']) ?></span></span>
-                        <span class="text-[11px] text-slate-500">±Rp <?= number_format((int) $j['estimated_idr'], 0, ',', '.') ?></span>
+                        <span class="text-[11px] text-slate-500 text-right">±Rp <?= number_format((int) $j['estimated_idr'], 0, ',', '.') ?><br>dikirim <?= e(time_ago($j['created_at'])) ?></span>
                     </div>
                 <?php endforeach; ?>
                 <?php if ($s['video_path']): ?>
