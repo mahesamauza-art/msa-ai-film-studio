@@ -31,11 +31,16 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] Unduh naskah .txt
 - [x] `deploy/update.sh` — update satu perintah (backup DB → git pull → migrasi)
 
-## PHASE 3 — Character, Location, Prop Studio
-- CRUD aset lintas proyek + gambar referensi + ekspresi
-- LOCK / UNLOCK dengan konfirmasi dan audit
-- Analisis gambar referensi via Gemini (deskripsi otomatis untuk aset yang belum terkunci)
-- Pasang aset ke proyek
+## PHASE 3 — Character, Location, Prop Studio ✅ (v0.3.0)
+- [x] Perpustakaan aset permanen lintas proyek (karakter, lokasi, properti) dengan field visual tetap
+- [x] Galeri foto per aset (utama, ekspresi, sudut lain, referensi); file tidak pernah dihapus
+- [x] LOCK: aset terkunci menolak edit, ganti foto utama, unggah, isi-AI, dan arsip; buka kunci wajib alasan
+- [x] Riwayat snapshot setiap perubahan (asset_revisions) + audit log
+- [x] "Deskripsi tetap untuk prompt" + tombol Salin (siap ditempel ke Google Flow; dipakai otomatis di PHASE 4/6)
+- [x] Impor tokoh/lokasi/properti dari outline disetujui (Gemini); aset yang sudah ada tidak diubah, hanya dipasang
+- [x] Isi deskripsi dari foto referensi (Gemini vision); default hanya mengisi field kosong
+- [x] Pasang/lepas aset ke proyek; bagian "Karakter, Lokasi & Properti" di halaman proyek
+- [x] Gemini: model cadangan otomatis saat 503/429; pesan 404 menampilkan model saran Google
 
 ## PHASE 4 — Storyboard & Scene Manager
 - Pecah naskah → scene (Gemini), edit manual, urutkan

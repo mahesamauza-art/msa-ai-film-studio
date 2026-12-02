@@ -68,3 +68,21 @@ Catatan: uji memakai tiruan `systemctl` (sandbox tanpa systemd). Perintah system
 | 46 | Setiap panggilan tercatat di ai_requests & audit log | ✅ |
 
 Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dilakukan Owner setelah update.
+
+## PHASE 3 (v0.3.0) — diuji dengan server Gemini tiruan
+
+| # | Skenario | Hasil |
+|---|---|---|
+| 47 | Update v0.2.0 → v0.3.0 dengan update.sh, migrasi 003, data lama utuh | ✅ |
+| 48 | Impor dari outline: 5 aset dibuat & dipasang ke proyek | ✅ |
+| 49 | Impor ulang: tidak ada duplikat; aset terkunci tidak berubah | ✅ |
+| 50 | Unggah foto → otomatis jadi foto utama; tampil lewat route media (perlu login) | ✅ |
+| 51 | Isi dari foto: gambar terkirim ke Gemini; field terisi tidak ditimpa tanpa centang | ✅ |
+| 52 | Aset terkunci: edit, unggah, isi-AI, arsip semuanya ditolak | ✅ |
+| 53 | Buka kunci tanpa alasan ditolak; dengan alasan tercatat di riwayat | ✅ |
+| 54 | Nama duplikat ditolak; aset baru dari halaman proyek langsung terpasang | ✅ |
+| 55 | URL jenis salah / gambar tidak ada → 404; media tanpa login → login | ✅ |
+| 56 | Lepas aset dari proyek tidak menghapus aset | ✅ |
+| 57 | Model utama 503 → otomatis pakai model cadangan dan berhasil | ✅ |
+| 58 | Error 404 menampilkan model saran Google | ✅ |
+| 59 | Tampilan HP tanpa error konsol | ✅ |

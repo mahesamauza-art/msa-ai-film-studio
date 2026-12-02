@@ -55,13 +55,12 @@ id, filename UNIQUE, applied_at — penanda migrasi yang sudah dijalankan.
 - `ai_requests`: id, project_id NULL, provider, model, purpose, status ('success','error'), http_code, input_tokens, output_tokens, duration_ms, error, created_by, created_at. Tidak menyimpan isi prompt maupun API key.
 - `scripts`: id, project_id, kind ('idea','outline','script'), version, content (LONGTEXT; JSON untuk idea), direction, source ('ai','manual','revision'), based_on_id, status ('draft','approved'), model_used, ai_request_id, created_by, approved_at, approved_by. UNIQUE(project_id, kind, version). Versi `approved` tidak pernah di-UPDATE isinya.
 
-## PHASE 3 — Aset permanen (lintas proyek)
-- `characters`: id, name, description, face, hair, outfit, body_shape, relative_height, visual_age, personality, main_image_path, voice_profile_id NULL, **is_locked**, locked_at, locked_by.
-- `character_images`: id, character_id, kind ('main','expression','turnaround'), label, path.
-- `locations`: id, name, description, time_of_day, lighting, main_image_path, **is_locked**.
-- `props`: id, name, description, main_image_path, **is_locked**.
-- `project_characters`, `project_locations`, `project_props`: tabel penghubung (project_id, asset_id).
-- Aset disimpan di `storage/library/{characters|locations|props}/{id}/`.
+## PHASE 3 — Aset permanen (sudah dibuat, `003_assets.sql`)
+- `assets`: id, type ('character','location','prop'), name, summary, attributes (JSON field tetap per jenis), main_image_id, is_locked, locked_at, locked_by, source ('manual','outline','ai_image'), created_by, archived_at.
+- `asset_images`: id, asset_id, kind ('main','expression','angle','reference'), label, path, mime, archived_at (disembunyikan, file tetap).
+- `project_assets`: (project_id, asset_id) — satu aset bisa dipakai banyak proyek.
+- `asset_revisions`: snapshot JSON sebelum setiap perubahan + alasan.
+- File: `storage/library/{characters|locations|props}/{id}/`, dilayani lewat `/media/asset/{id}/{img}` setelah login.
 
 ## PHASE 4 — Storyboard & Scene
 - `scenes`: id, project_id, scene_number, title, duration_sec, visual_description, dialogue TEXT, narration TEXT, character_action, camera_movement, mood, location_id NULL, image_prompt, video_prompt, reference_image_path, video_path, status ENUM('draft','waiting_approval','approved','generating','completed','revision_required'), revision_note, approved_at, approved_by. UNIQUE(project_id, scene_number).
