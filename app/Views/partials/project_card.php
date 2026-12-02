@@ -14,7 +14,7 @@ $pct = Project::progress($p);
                 <?= icon('M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', 'w-12 h-12') ?>
             </div>
         <?php endif; ?>
-        <div class="absolute top-2 left-2"><?php View::partial('status_badge', ['status' => $p['status']]); ?></div>
+        <div class="absolute top-2 left-2 rounded-md bg-black/60 backdrop-blur-sm"><?php View::partial('status_badge', ['status' => $p['status']]); ?></div>
         <div class="absolute top-2 right-2 badge bg-black/60 text-slate-200"><?= e($p['aspect_ratio']) ?></div>
     </div>
     <div class="p-4 flex-1 flex flex-col gap-2">

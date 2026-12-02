@@ -103,6 +103,8 @@ cd /var/www/msa-film-studio && sudo -u www-data php bin/backup.php && sudo git p
 | `php bin/install.php` | Instal / migrasi / buat Owner pertama |
 | `php bin/backup.php` | Backup database (bisa dijadwalkan cron) |
 | `php bin/reset-password.php USERNAME` | Reset password jika lupa |
+| `sudo php bin/set-key.php gemini` | Simpan Gemini API key (dicek dulu, tersembunyi) |
+| `sudo php bin/set-key.php elevenlabs` | Simpan ElevenLabs API key |
 
 ## E. Masalah umum
 | Gejala | Solusi |
