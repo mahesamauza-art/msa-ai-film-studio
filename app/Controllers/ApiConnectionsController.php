@@ -119,6 +119,25 @@ final class ApiConnectionsController
         Http::redirect('/api-connections');
     }
 
+    public function saveGeminiVideo(): void
+    {
+        $m = Http::input('video_model');
+        $r = Http::input('video_resolution');
+        $rate = (int) preg_replace('/\D/', '', Http::input('usd_rate'));
+        if (isset(Gemini::VIDEO_MODELS[$m])) {
+            Setting::set('gemini_video_model', $m);
+        }
+        if (in_array($r, ['720p', '1080p'], true)) {
+            Setting::set('gemini_video_resolution', $r);
+        }
+        if ($rate >= 5000 && $rate <= 50000) {
+            Setting::set('usd_idr_rate', (string) $rate);
+        }
+        Audit::log('settings_updated', 'settings', null, ['gemini_video' => compact('m', 'r', 'rate')]);
+        Flash::set('success', 'Pengaturan video Gemini disimpan: ' . Gemini::VIDEO_MODELS[Gemini::videoModel()][0] . ', ' . Gemini::videoResolution() . '.');
+        Http::redirect('/api-connections#gemini-video');
+    }
+
     public function saveAiport(): void
     {
         $im = Http::input('image_model');

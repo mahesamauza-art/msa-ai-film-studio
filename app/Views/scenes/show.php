@@ -104,7 +104,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
             </section>
 
             <section class="card p-5 space-y-3" id="ai">
-                <h3 class="section-title">⚡ Produksi otomatis (AIport)</h3>
+                <h3 class="section-title">⚡ Produksi otomatis (AIport / Gemini)</h3>
                 <?php foreach ($aiJobs as $j): ?>
                     <div class="rounded-xl bg-ink-850 p-3 text-sm flex items-center gap-3" data-job-poll="<?= url($base . '/ai/jobs/' . $j['id']) ?>">
                         <span class="spinner !h-5 !w-5 !border-2" data-job-spinner></span>
@@ -125,6 +125,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                     <?php endif; ?>
                     <?php if (in_array($st, ['approved', 'completed'], true) && $s['image_id']): ?>
                         <a class="btn btn-primary text-sm" href="<?= url($base . '/ai/confirm?kind=video&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (AIport)</a>
+                        <a class="btn btn-secondary text-sm" href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (Gemini Veo)</a>
                     <?php endif; ?>
                 </div>
                 <p class="text-[11px] text-slate-500">

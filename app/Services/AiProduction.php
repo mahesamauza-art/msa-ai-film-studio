@@ -129,6 +129,31 @@ final class AiProduction
         return $refs;
     }
 
+    /** Video Gemini (Veo) dari gambar adegan; biaya ditagih Google — perkiraan rupiah dicatat. */
+    public static function submitGeminiVideo(array $project, array $scene, int $estimate): int
+    {
+        $img = self::sceneImagePath($project, $scene);
+        if (!$img) {
+            throw new GeminiException('Adegan ini belum punya gambar. Buat/unggah gambar dulu.');
+        }
+        $seconds = Gemini::videoSeconds((int) $scene['duration_sec']);
+        $prompt = self::charsOnly((int) $project['id']) || !$scene['video_prompt']
+            ? ScenePrompt::video($project, $scene, self::aiAssets($scene))
+            : $scene['video_prompt'];
+        $prompt = 'Gambar terlampir adalah frame pertama adegan — pertahankan tokoh, wajah, pakaian, dan latarnya persis.' . "\n" . $prompt;
+        $op = Gemini::submitVideo($prompt, $img[0], $img[1], $seconds, $project['aspect_ratio'], (int) $project['id']);
+        $id = Database::insert('ai_jobs', [
+            'project_id' => $project['id'], 'scene_id' => $scene['id'], 'provider' => 'gemini', 'kind' => 'video',
+            'model' => Gemini::videoModel(), 'remote_job_id' => $op, 'status' => 'processing', 'estimated_idr' => $estimate,
+            'params' => json_encode(['seconds' => $seconds, 'resolution' => Gemini::videoResolution()]), 'created_by' => Auth::id(),
+        ]);
+        Audit::log('ai_job_submitted', 'project', (int) $project['id'], ['scene' => (int) $scene['scene_number'], 'kind' => 'video', 'provider' => 'gemini', 'estimate_idr' => $estimate]);
+        if ($scene['status'] === 'approved') {
+            Scene::setStatus($scene, 'generating', 'Video sedang dibuat otomatis (Gemini Veo)');
+        }
+        return $id;
+    }
+
     /** Antrekan gambar Gemini (diproses satu per satu oleh pemantau/cron). */
     public static function queueGemini(array $project, array $scene): int
     {
@@ -279,6 +304,27 @@ final class AiProduction
             if (!in_array($job['status'], ['pending', 'processing', 'done'], true)) {
                 return $job;
             }
+            if ($job['provider'] === 'gemini' && $job['kind'] === 'video') {
+                try {
+                    $op = Gemini::videoOperation((string) $job['remote_job_id']);
+                    if (!$op['done']) {
+                        $upd = ['status' => 'processing'];
+                    } elseif ($op['error'] || !$op['uri']) {
+                        $upd = ['status' => 'failed', 'error' => $op['error'] ?: 'Video tidak dihasilkan.'];
+                        self::onFailed($job);
+                    } else {
+                        $scene = Database::one('SELECT s.*, p.uuid FROM scenes s JOIN projects p ON p.id = s.project_id WHERE s.id = ?', [$job['scene_id']]);
+                        $rel = 'video/scene_' . (int) $job['scene_id'] . '_job' . (int) $job['id'] . '.mp4';
+                        Gemini::downloadVideo($op['uri'], Storage::projectDir($scene['uuid']) . '/' . $rel);
+                        self::attachVideo($scene, $rel, 'Sebelum video Gemini dipasang');
+                        $upd = ['status' => 'imported', 'error' => null, 'local_path' => $rel, 'result_url' => mb_substr($op['uri'], 0, 1000), 'credits_used' => (int) $job['estimated_idr']];
+                    }
+                } catch (GeminiException $e) {
+                    $upd = ['error' => mb_substr($e->getMessage(), 0, 500)];
+                }
+                Database::update('ai_jobs', $upd, 'id = ?', [$job['id']]);
+                return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
+            }
             if ($job['provider'] === 'gemini') {
                 // Satu per satu (antrean): hanya job Gemini tertua yang dikerjakan, agar tidak kena limit
                 $oldest = (int) Database::value("SELECT MIN(id) FROM ai_jobs WHERE provider = 'gemini' AND status IN ('pending','processing')");
@@ -343,8 +389,13 @@ final class AiProduction
         }
         $rel = 'video/scene_' . (int) $scene['id'] . '_job' . (int) $job['id'] . '.mp4';
         AIport::download($job['result_url'], Storage::projectDir($uuid) . '/' . $rel, ['video/mp4', 'video/quicktime', 'video/webm'], 400);
-        $hydrated = Scene::hydrate($scene);
-        Scene::snapshot($hydrated, 'Sebelum video AIport dipasang');
+        self::attachVideo($scene, $rel, 'Sebelum video AIport dipasang');
+        return ['status' => 'imported', 'error' => null, 'local_path' => $rel];
+    }
+
+    private static function attachVideo(array $scene, string $rel, string $reason): void
+    {
+        Scene::snapshot(Scene::hydrate($scene), $reason);
         $upd = ['video_path' => $rel];
         if (in_array($scene['status'], ['approved', 'generating'], true)) {
             $upd['status'] = 'completed';
@@ -354,7 +405,6 @@ final class AiProduction
         if ($p && (int) $p['current_step'] < 10) {
             Database::update('projects', ['current_step' => 10, 'status' => 'production'], 'id = ?', [$p['id']]);
         }
-        return ['status' => 'imported', 'error' => null, 'local_path' => $rel];
     }
 
     private static function onFailed(array $job): void

@@ -14,6 +14,8 @@ use App\Models\Scene;
 use App\Services\AiProduction;
 use App\Services\AIport;
 use App\Services\AIportException;
+use App\Services\Gemini;
+use App\Services\GeminiException;
 
 /** Produksi otomatis via AIport: estimasi → persetujuan Owner → kirim → pantau → pasang hasil. */
 final class AiController
@@ -46,13 +48,14 @@ final class AiController
     {
         $p = $this->project($uuid);
         $kind = Http::input('kind') === 'video' ? 'video' : 'image';
+        $provider = $this->provider($kind);
         $sceneParam = Http::input('scene');
         $regen = Http::input('regen') === '1';
-        [$items, $skipped] = $this->plan($p, $kind, $sceneParam, $regen);
+        [$items, $skipped] = $this->plan($p, $kind, $sceneParam, $regen, $provider);
         $total = array_sum(array_column($items, 'estimate'));
         $balance = null;
         $balanceError = null;
-        if (AIport::configured()) {
+        if ($provider === 'aiport' && AIport::configured()) {
             try {
                 $balance = AIport::balance()['balance'];
             } catch (AIportException $e) {
@@ -66,10 +69,10 @@ final class AiController
             'p' => $p, 'kind' => $kind, 'sceneParam' => $sceneParam, 'regen' => $regen,
             'items' => $items, 'skipped' => $skipped, 'total' => $total,
             'budget' => $budget, 'spent' => $spent, 'balance' => $balance, 'balanceError' => $balanceError,
-            'configured' => AIport::configured(),
-            'model' => $kind === 'video' ? AIport::videoModel() : AIport::imageModel(),
-            'modelLabel' => $kind === 'video' ? AIport::VIDEO_MODELS[AIport::videoModel()][0] : AIport::IMAGE_MODELS[AIport::imageModel()][0],
-            'resolution' => $kind === 'video' ? AIport::videoResolution() : AIport::imageResolution(),
+            'provider' => $provider,
+            'configured' => $provider === 'gemini' ? Gemini::configured() : AIport::configured(),
+            'modelLabel' => $provider === 'gemini' ? Gemini::VIDEO_MODELS[Gemini::videoModel()][0] : ($kind === 'video' ? AIport::VIDEO_MODELS[AIport::videoModel()][0] : AIport::IMAGE_MODELS[AIport::imageModel()][0]),
+            'resolution' => $provider === 'gemini' ? Gemini::videoResolution() : ($kind === 'video' ? AIport::videoResolution() : AIport::imageResolution()),
         ]);
     }
 
@@ -78,14 +81,15 @@ final class AiController
     {
         $p = $this->project($uuid);
         $kind = Http::input('kind') === 'video' ? 'video' : 'image';
+        $provider = $this->provider($kind);
         $sceneParam = Http::input('scene');
         $regen = Http::input('regen') === '1';
-        $back = '/projects/' . $uuid . '/ai/confirm?' . http_build_query(['kind' => $kind, 'scene' => $sceneParam, 'regen' => $regen ? '1' : '']);
+        $back = '/projects/' . $uuid . '/ai/confirm?' . http_build_query(['kind' => $kind, 'provider' => $provider, 'scene' => $sceneParam, 'regen' => $regen ? '1' : '']);
         if (empty($_POST['agree'])) {
             Flash::set('error', 'Centang persetujuan biaya terlebih dahulu.');
             Http::redirect($back);
         }
-        [$items] = $this->plan($p, $kind, $sceneParam, $regen);
+        [$items] = $this->plan($p, $kind, $sceneParam, $regen, $provider);
         $total = array_sum(array_column($items, 'estimate'));
         if (!$items) {
             Flash::set('error', 'Tidak ada adegan yang bisa diproses.');
@@ -105,15 +109,17 @@ final class AiController
             Flash::set('error', 'Melebihi batas anggaran: terpakai Rp ' . number_format($spent, 0, ',', '.') . ' + perkiraan Rp ' . number_format($total, 0, ',', '.') . ' > batas Rp ' . number_format($budget, 0, ',', '.') . '.');
             Http::redirect($back);
         }
-        try {
-            $bal = AIport::balance()['balance'];
-            if ($bal < $total) {
-                Flash::set('error', 'Saldo AIport (Rp ' . number_format($bal, 0, ',', '.') . ') tidak cukup. Isi saldo di aiport.id.');
+        if ($provider === 'aiport') {
+            try {
+                $bal = AIport::balance()['balance'];
+                if ($bal < $total) {
+                    Flash::set('error', 'Saldo AIport (Rp ' . number_format($bal, 0, ',', '.') . ') tidak cukup. Isi saldo di aiport.id.');
+                    Http::redirect($back);
+                }
+            } catch (AIportException $e) {
+                Flash::set('error', $e->getMessage());
                 Http::redirect($back);
             }
-        } catch (AIportException $e) {
-            Flash::set('error', $e->getMessage());
-            Http::redirect($back);
         }
         @set_time_limit(600);
         $ok = 0;
@@ -123,16 +129,20 @@ final class AiController
                 sleep(3); // beri jeda agar AIport tidak menolak karena terlalu cepat (429)
             }
             try {
-                $kind === 'video'
-                    ? AiProduction::submitVideo($p, $it['scene'], $it['estimate'])
-                    : AiProduction::submitImage($p, $it['scene'], $it['estimate']);
+                if ($provider === 'gemini') {
+                    AiProduction::submitGeminiVideo($p, $it['scene'], $it['estimate']);
+                } elseif ($kind === 'video') {
+                    AiProduction::submitVideo($p, $it['scene'], $it['estimate']);
+                } else {
+                    AiProduction::submitImage($p, $it['scene'], $it['estimate']);
+                }
                 $ok++;
-            } catch (AIportException $e) {
+            } catch (AIportException | GeminiException $e) {
                 $errors[] = 'Adegan ' . (int) $it['scene']['scene_number'] . ': ' . $e->getMessage();
             }
         }
         if ($ok) {
-            Flash::set('success', "$ok permintaan " . ($kind === 'video' ? 'video' : 'gambar') . ' dikirim ke AIport. Hasil masuk otomatis ke adegan dalam beberapa menit — halaman adegan menampilkan progresnya.');
+            Flash::set('success', "$ok permintaan " . ($kind === 'video' ? 'video' : 'gambar') . ' dikirim ke ' . ($provider === 'gemini' ? 'Gemini (Veo)' : 'AIport') . '. Hasil masuk otomatis ke adegan dalam beberapa menit — halaman adegan menampilkan progresnya.');
         }
         foreach (array_slice($errors, 0, 5) as $e) {
             Flash::set('error', $e);
@@ -199,7 +209,12 @@ final class AiController
     // ------------------------------------------------------------------
 
     /** @return array{0:array,1:array} [item yang akan diproses, yang dilewati + alasan] */
-    private function plan(array $p, string $kind, string $sceneParam, bool $regen): array
+    private function provider(string $kind): string
+    {
+        return $kind === 'video' && Http::input('provider') === 'gemini' ? 'gemini' : 'aiport';
+    }
+
+    private function plan(array $p, string $kind, string $sceneParam, bool $regen, string $provider = 'aiport'): array
     {
         $scenes = Scene::forProject((int) $p['id']);
         if ($sceneParam !== 'all') {
@@ -236,8 +251,14 @@ final class AiController
                     $skipped[] = [$n, 'sudah punya video (centang "buat ulang" bila ingin)'];
                     continue;
                 }
-                $sec = AIport::videoSeconds((int) $s['duration_sec']);
-                $items[] = ['scene' => $s, 'estimate' => AIport::videoPrice($sec), 'detail' => $sec . ' dtk × Rp ' . number_format(AIport::videoPrice(1), 0, ',', '.') . ' (' . AIport::videoResolution() . ')'];
+                if ($provider === 'gemini') {
+                    $sec = Gemini::videoSeconds((int) $s['duration_sec']);
+                    $usd = Gemini::VIDEO_MODELS[Gemini::videoModel()][1][Gemini::videoResolution()];
+                    $items[] = ['scene' => $s, 'estimate' => Gemini::videoPriceIdr($sec), 'detail' => $sec . ' dtk × $' . $usd . ' × kurs Rp ' . number_format(Gemini::usdRate(), 0, ',', '.') . ' (' . Gemini::videoResolution() . ')'];
+                } else {
+                    $sec = AIport::videoSeconds((int) $s['duration_sec']);
+                    $items[] = ['scene' => $s, 'estimate' => AIport::videoPrice($sec), 'detail' => $sec . ' dtk × Rp ' . number_format(AIport::videoPrice(1), 0, ',', '.') . ' (' . AIport::videoResolution() . ')'];
+                }
             }
         }
         return [$items, $skipped];

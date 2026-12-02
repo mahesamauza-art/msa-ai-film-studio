@@ -58,6 +58,11 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] Perkiraan rupiah + persetujuan Owner + batas anggaran per proyek sebelum saldo dipakai
 - [x] Pemantauan job (browser + cron tiap menit), unduh & pasang hasil, refund bila gagal
 
+## Tambahan v0.4.13 — Pilihan Gemini ✅
+- [x] Gambar semua adegan via Gemini (antrean satu per satu)
+- [x] Video adegan via Gemini Veo (resmi, predictLongRunning) dengan perkiraan rupiah & persetujuan
+- [x] Mode "hanya karakter" per proyek (lokasi & properti tidak dikirim ke AI)
+
 ## PHASE 5 — ElevenLabs & Voice Studio
 - Daftar suara dari akun, profil suara per karakter, Voice ID disimpan
 - TTS per baris dialog, narasi, SFX; preview, unduh, simpan per scene

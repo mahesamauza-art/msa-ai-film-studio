@@ -109,6 +109,7 @@ $r->get('/module/{slug}', [ModuleController::class, 'show']);
 $r->get('/api-connections', [ApiConnectionsController::class, 'index']);
 $r->post('/api-connections/gemini/test', [ApiConnectionsController::class, 'testGemini']);
 $r->post('/api-connections/gemini/model', [ApiConnectionsController::class, 'saveGeminiModel']);
+$r->post('/api-connections/gemini/video', [ApiConnectionsController::class, 'saveGeminiVideo']);
 $r->post('/api-connections/aiport', [ApiConnectionsController::class, 'saveAiport']);
 $r->post('/api-connections/aiport/balance', [ApiConnectionsController::class, 'aiportBalance']);
 $r->get('/settings', [SettingsController::class, 'index']);

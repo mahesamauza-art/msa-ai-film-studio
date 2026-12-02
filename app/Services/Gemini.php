@@ -93,6 +93,153 @@ final class Gemini
         throw new GeminiException($msg);
     }
 
+    /** Model video Veo (resmi, Gemini API). Harga USD/detik dari ai.google.dev/pricing — untuk perkiraan. */
+    public const VIDEO_MODELS = [
+        'veo-3.1-lite-generate-preview' => ['Veo 3.1 Lite (paling hemat)', ['720p' => 0.05, '1080p' => 0.08]],
+        'veo-3.1-fast-generate-preview' => ['Veo 3.1 Fast', ['720p' => 0.10, '1080p' => 0.12]],
+        'veo-3.1-generate-preview' => ['Veo 3.1 (kualitas tertinggi)', ['720p' => 0.40, '1080p' => 0.40]],
+    ];
+
+    public static function videoModel(): string
+    {
+        $m = Setting::get('gemini_video_model', 'veo-3.1-lite-generate-preview');
+        return isset(self::VIDEO_MODELS[$m]) ? $m : 'veo-3.1-lite-generate-preview';
+    }
+
+    public static function videoResolution(): string
+    {
+        $r = Setting::get('gemini_video_resolution', '720p');
+        return isset(self::VIDEO_MODELS[self::videoModel()][1][$r]) ? $r : '720p';
+    }
+
+    public static function usdRate(): int
+    {
+        return max(1000, (int) Setting::get('usd_idr_rate', '16700'));
+    }
+
+    /** Veo: durasi 4/6/8 dtk (1080p wajib 8). */
+    public static function videoSeconds(int $sceneSec): int
+    {
+        if (self::videoResolution() === '1080p') {
+            return 8;
+        }
+        foreach ([4, 6, 8] as $s) {
+            if ($sceneSec <= $s) {
+                return $s;
+            }
+        }
+        return 8;
+    }
+
+    /** Perkiraan rupiah untuk $sec detik. */
+    public static function videoPriceIdr(int $sec): int
+    {
+        $usd = self::VIDEO_MODELS[self::videoModel()][1][self::videoResolution()] * $sec;
+        return (int) ceil($usd * self::usdRate());
+    }
+
+    /**
+     * Mulai pembuatan video Veo dari gambar adegan (frame awal). @return string nama operasi
+     * @throws GeminiException
+     */
+    public static function submitVideo(string $prompt, string $imagePath, string $mime, int $seconds, string $ratio, ?int $projectId): string
+    {
+        if (!self::configured()) {
+            throw new GeminiException('Gemini API key belum diisi.');
+        }
+        $model = self::videoModel();
+        if (!in_array($ratio, ['16:9', '9:16'], true)) {
+            throw new GeminiException('Veo hanya mendukung rasio 16:9 atau 9:16 (proyek: ' . $ratio . ').');
+        }
+        // Batas teks Veo ±1.024 token — potong prompt agar tidak ditolak
+        $prompt = mb_substr($prompt, 0, 3000);
+        $body = [
+            'instances' => [[
+                'prompt' => $prompt,
+                'image' => ['inlineData' => ['mimeType' => $mime, 'data' => base64_encode((string) file_get_contents($imagePath))]],
+            ]],
+            'parameters' => [
+                'aspectRatio' => $ratio,
+                'durationSeconds' => (string) $seconds,
+                'resolution' => self::videoResolution(),
+                'personGeneration' => 'allow_adult',
+            ],
+        ];
+        $started = microtime(true);
+        [$code, $resp, $err] = self::post('/models/' . rawurlencode($model) . ':predictLongRunning', $body);
+        $ms = (int) ((microtime(true) - $started) * 1000);
+        if ($err !== '' || $code !== 200) {
+            $msg = self::errorMessage($code, $resp, $err, $model);
+            self::log($projectId, $model, 'scene_video', 'error', $code ?: null, null, null, $ms, $msg);
+            throw new GeminiException($msg);
+        }
+        $name = (string) (json_decode($resp, true)['name'] ?? '');
+        if (!preg_match('#^[A-Za-z0-9._/\-]{5,250}$#', $name)) {
+            self::log($projectId, $model, 'scene_video', 'error', 200, null, null, $ms, 'Tanpa nama operasi');
+            throw new GeminiException('Gemini tidak mengembalikan nama operasi video.');
+        }
+        self::log($projectId, $model, 'scene_video', 'success', 200, null, null, $ms, null);
+        return $name;
+    }
+
+    /** @return array{done:bool, uri:?string, error:?string} */
+    public static function videoOperation(string $name): array
+    {
+        if (!preg_match('#^[A-Za-z0-9._/\-]{5,250}$#', $name)) {
+            return ['done' => true, 'uri' => null, 'error' => 'Nama operasi tidak valid.'];
+        }
+        [$code, $resp, $err] = self::get('/' . $name);
+        if ($err !== '' || $code !== 200) {
+            throw new GeminiException(self::errorMessage($code, $resp, $err, self::videoModel()));
+        }
+        $d = json_decode($resp, true) ?: [];
+        if (empty($d['done'])) {
+            return ['done' => false, 'uri' => null, 'error' => null];
+        }
+        if (!empty($d['error'])) {
+            return ['done' => true, 'uri' => null, 'error' => mb_substr((string) ($d['error']['message'] ?? 'Gagal'), 0, 300)];
+        }
+        $r = $d['response']['generateVideoResponse'] ?? [];
+        $uri = $r['generatedSamples'][0]['video']['uri'] ?? null;
+        if (!$uri) {
+            $why = $r['raiFilteredReasons'][0] ?? 'video tidak dihasilkan (mungkin terfilter kebijakan konten)';
+            return ['done' => true, 'uri' => null, 'error' => mb_substr((string) $why, 0, 300)];
+        }
+        return ['done' => true, 'uri' => (string) $uri, 'error' => null];
+    }
+
+    /** Unduh video hasil Veo (URI resmi Google, pakai header API key). */
+    public static function downloadVideo(string $uri, string $dest): void
+    {
+        $host = parse_url($uri, PHP_URL_HOST) ?: '';
+        $local = str_starts_with(self::base(), 'http://127.0.0.1:') && str_starts_with($uri, 'http://127.0.0.1:');
+        if (!$local && (parse_url($uri, PHP_URL_SCHEME) !== 'https' || !preg_match('/(^|\.)googleapis\.com$/', $host))) {
+            throw new GeminiException('URL video Gemini tidak dikenal.');
+        }
+        $dir = dirname($dest);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $tmp = $dest . '.part';
+        $fh = fopen($tmp, 'wb');
+        $ch = curl_init($uri);
+        curl_setopt_array($ch, [
+            CURLOPT_FILE => $fh, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5,
+            CURLOPT_HTTPHEADER => ['x-goog-api-key: ' . Env::get('GEMINI_API_KEY')],
+            CURLOPT_CONNECTTIMEOUT => 20, CURLOPT_TIMEOUT => 240,
+        ]);
+        $ok = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        fclose($fh);
+        $mime = $ok && $code === 200 ? ((new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '') : '';
+        if (!in_array($mime, ['video/mp4', 'video/quicktime', 'video/webm'], true)) {
+            @unlink($tmp);
+            throw new GeminiException("Gagal mengunduh video Gemini (HTTP $code" . ($mime ? ", $mime" : '') . ').');
+        }
+        rename($tmp, $dest);
+    }
+
     public static function fallbackModel(): string
     {
         return Setting::get('gemini_model_fallback');

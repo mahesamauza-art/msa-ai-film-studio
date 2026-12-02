@@ -79,6 +79,20 @@ $purposeLabel = [
             </form>
             <?php endif; ?>
 
+            <form method="post" action="<?= url('/api-connections/gemini/video') ?>" class="space-y-2 border-t border-white/5 pt-4" id="gemini-video">
+                <?= csrf_field() ?>
+                <label class="label">Video Gemini (Veo) — untuk tombol "Buat video (Gemini Veo)"</label>
+                <div class="grid sm:grid-cols-3 gap-2">
+                    <select class="input" name="video_model">
+                        <?php foreach (\App\Services\Gemini::VIDEO_MODELS as $id => [$label, $price]): ?><option value="<?= e($id) ?>" <?= $id === \App\Services\Gemini::videoModel() ? 'selected' : '' ?>><?= e($label) ?> — $<?= $price['720p'] ?>/dtk</option><?php endforeach; ?>
+                    </select>
+                    <select class="input" name="video_resolution"><?php foreach (['720p', '1080p'] as $r): ?><option <?= $r === \App\Services\Gemini::videoResolution() ? 'selected' : '' ?>><?= $r ?></option><?php endforeach; ?></select>
+                    <input class="input" name="usd_rate" inputmode="numeric" value="<?= \App\Services\Gemini::usdRate() ?>" title="Kurs USD → Rp untuk perkiraan">
+                </div>
+                <button class="btn btn-secondary text-sm">Simpan pengaturan video</button>
+                <p class="text-[11px] text-slate-500">Kolom ketiga = kurs USD→Rp untuk perkiraan biaya. Veo tidak punya kuota gratis: butuh billing Google aktif di AI Studio. Tanpa billing, permintaan ditolak (tidak ada biaya).</p>
+            </form>
+
             <?php if ($g['recent']): ?>
                 <div class="overflow-x-auto -mx-2">
                     <table class="table text-xs">
