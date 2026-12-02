@@ -87,7 +87,8 @@ final class AiProduction
         if ($chars) {
             $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';
         }
-        return $out ? "\n\n" . implode("\n", $out) : '';
+        $out[] = 'FORMAT: satu gambar tunggal penuh (satu adegan, satu sudut kamera) — BUKAN kolase, bukan panel komik, bukan grid, bukan character sheet. Gaya gambar sama dengan gambar referensi.';
+        return "\n\n" . implode("\n", $out);
     }
 
     public static function sceneImagePath(array $project, array $scene): ?array
