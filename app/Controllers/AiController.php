@@ -102,10 +102,13 @@ final class AiController
             Flash::set('error', $e->getMessage());
             Http::redirect($back);
         }
-        @set_time_limit(240);
+        @set_time_limit(600);
         $ok = 0;
         $errors = [];
-        foreach ($items as $it) {
+        foreach ($items as $i => $it) {
+            if ($i > 0) {
+                sleep(3); // beri jeda agar AIport tidak menolak karena terlalu cepat (429)
+            }
             try {
                 $kind === 'video'
                     ? AiProduction::submitVideo($p, $it['scene'], $it['estimate'])

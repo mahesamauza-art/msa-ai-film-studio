@@ -109,22 +109,29 @@ final class AIport
         return $url;
     }
 
-    /** @return string job_id */
-    public static function submitImage(string $prompt, array $refUrls, string $ratio): string
+    /** @return array{0:string,1:string} [job_id, model yang dipakai] */
+    public static function submitImage(string $prompt, array $refUrls, string $ratio): array
     {
         $model = self::imageModel();
         $kind = self::IMAGE_MODELS[$model][1];
+        // Adegan tanpa foto referensi: pakai versi "tanpa referensi" dari model yang sama (harga sama)
+        $plain = str_replace('-img2img', '', $model);
+        if ($kind === 'img2img' && !$refUrls && isset(self::IMAGE_MODELS[$plain]) && self::IMAGE_MODELS[$plain][2] === self::IMAGE_MODELS[$model][2]) {
+            $model = $plain;
+            $kind = 'generate';
+        }
         $body = ['prompt' => $prompt, 'model' => $model, 'aspect_ratio' => $ratio, 'resolution' => self::imageResolution()];
         if ($kind === 'img2img') {
             if (!$refUrls) {
-                throw new AIportException('Model ' . $model . ' butuh foto referensi. Pasang foto utama di karakter/lokasi/properti adegan ini, atau pilih model "tanpa referensi".');
+                throw new AIportException('Model ' . $model . ' butuh foto referensi. Pasang foto utama di karakter/lokasi/properti adegan ini, atau pilih model lain di API Connections.');
             }
             $body['images'] = array_values(array_slice($refUrls, 0, 6));
             $r = self::call('POST', '/image/img2img', $body);
         } else {
+            $body['model'] = $model;
             $r = self::call('POST', '/image/generate', $body);
         }
-        return self::jobId($r);
+        return [self::jobId($r), $model];
     }
 
     /** @return string job_id */
@@ -210,7 +217,7 @@ final class AIport
     }
 
     /** @return array */
-    private static function call(string $method, string $path, ?array $json = null, ?array $multipart = null): array
+    private static function call(string $method, string $path, ?array $json = null, ?array $multipart = null, int $attempt = 0): array
     {
         if (!self::configured()) {
             throw new AIportException('AIport API key belum diisi. Jalankan: php bin/set-key.php aiport');
@@ -237,6 +244,10 @@ final class AIport
         $data = json_decode((string) $resp, true);
         if ($code >= 200 && $code < 300 && is_array($data)) {
             return $data;
+        }
+        if ($code === 429 && $attempt < 3) {
+            sleep(5 * ($attempt + 1));
+            return self::call($method, $path, $json, $multipart, $attempt + 1);
         }
         $msg = is_array($data) ? (string) ($data['error']['message'] ?? $data['message'] ?? $data['error'] ?? '') : '';
         Logger::error("AIport HTTP $code $path: " . mb_substr($msg, 0, 300));

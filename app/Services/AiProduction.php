@@ -89,8 +89,8 @@ final class AiProduction
     {
         $prompt = $scene['image_prompt'] ?: ScenePrompt::image($project, $scene, Scene::assets($scene));
         $refs = AIport::IMAGE_MODELS[AIport::imageModel()][1] === 'img2img' ? self::assetRefUrls($scene) : [];
-        $jobId = AIport::submitImage($prompt, $refs, $project['aspect_ratio']);
-        return self::record($project, $scene, 'image', AIport::imageModel(), $jobId, $estimate, ['refs' => count($refs), 'resolution' => AIport::imageResolution()]);
+        [$jobId, $model] = AIport::submitImage($prompt, $refs, $project['aspect_ratio']);
+        return self::record($project, $scene, 'image', $model, $jobId, $estimate, ['refs' => count($refs), 'resolution' => AIport::imageResolution()]);
     }
 
     public static function submitVideo(array $project, array $scene, int $estimate): int
