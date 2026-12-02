@@ -204,7 +204,7 @@ final class Asset
             $parts[] = mb_strtolower($label) . ': ' . preg_replace('/\s+/u', ' ', $a['attr'][$k]);
         }
         $head = mb_strtoupper($a['name']) . ' (' . mb_strtolower($cfg['label']) . ($a['is_locked'] ? ' tetap — jangan diubah' : '') . ')';
-        $body = ($a['summary'] ? preg_replace('/\s+/u', ' ', $a['summary']) . '. ' : '') . implode('; ', $parts);
-        return $head . ': ' . rtrim($body, '; ') . '.';
+        $body = trim(($a['summary'] ? rtrim(preg_replace('/\s+/u', ' ', $a['summary']), '. ') . '. ' : '') . implode('; ', $parts));
+        return $body === '' ? $head . '.' : $head . ': ' . rtrim($body, '; .') . '.';
     }
 }
