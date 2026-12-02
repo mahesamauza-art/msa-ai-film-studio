@@ -325,7 +325,7 @@ final class SceneController
             http_response_code(404);
             exit;
         }
-        Storage::stream($path, $row['mime']);
+        Storage::stream($path, $row['mime'], Http::input('dl') === '1' ? 'adegan_' . (int) $id . '_' . basename($row['path']) : null);
     }
 
     // ------------------------------------------------------------------

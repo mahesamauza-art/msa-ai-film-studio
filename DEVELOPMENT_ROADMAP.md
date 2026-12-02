@@ -69,6 +69,13 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] Render di latar belakang (nice), status langsung di halaman, putar & unduh dari HP
 - [ ] Trim, transisi, musik, volume, suara karakter (setelah PHASE 5)
 
+## v0.8.0 — Semua modul aktif ✅
+- [x] PHASE 5 Voice Studio: suara ElevenLabs per karakter, suara per baris dialog (teks persis), rekaman sendiri, kuota karakter & persetujuan
+- [x] PHASE 5 Sound Studio: musik latar (loop + fade), SFX per adegan, volume suara asli video
+- [x] PHASE 6 Flow Assistant: salin prompt, unduh gambar adegan, buka Flow, unggah video hasil Flow
+- [x] PHASE 7 Film Editor: campur suara + SFX + musik, subtitle mengikuti waktu suara, tahan frame terakhir bila suara lebih panjang
+- [x] PHASE 8 Export Studio: TikTok/Reels 1080p, WhatsApp kecil, YouTube 16:9 & Instagram 1:1 (latar blur), MP3
+
 ## PHASE 5 — ElevenLabs & Voice Studio
 - Daftar suara dari akun, profil suara per karakter, Voice ID disimpan
 - TTS per baris dialog, narasi, SFX; preview, unduh, simpan per scene

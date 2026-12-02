@@ -17,6 +17,15 @@ use App\Models\Scene;
  */
 final class FilmRenderer
 {
+    /** Preset Export Studio. */
+    public const PRESETS = [
+        'tiktok' => ['TikTok / Reels / Shorts (9:16, 1080×1920)', 1080, 1920, 20, 'mp4'],
+        'wa' => ['WhatsApp / Status (9:16 kecil, 720×1280)', 720, 1280, 28, 'mp4'],
+        'youtube' => ['YouTube / Facebook (16:9, 1920×1080, latar blur)', 1920, 1080, 21, 'mp4'],
+        'square' => ['Instagram Feed (1:1, 1080×1080, latar blur)', 1080, 1080, 21, 'mp4'],
+        'audio' => ['Audio saja (MP3)', 0, 0, 0, 'mp3'],
+    ];
+
     public const SIZES = ['9:16' => [720, 1280], '16:9' => [1280, 720], '1:1' => [1080, 1080], '4:5' => [864, 1080]];
 
     /** Rencana per adegan: sumber yang akan dipakai. */
@@ -62,7 +71,8 @@ final class FilmRenderer
         Database::update('renders', ['status' => 'running', 'progress' => 'menyiapkan'], 'id = ?', [$renderId]);
         $tmp = Storage::projectDir($project['uuid']) . '/render/tmp_' . $renderId;
         try {
-            self::render($r, $project, $tmp);
+            $o = json_decode((string) $r['options'], true) ?: [];
+            ($o['type'] ?? '') === 'export' ? self::export($r, $project, $o) : self::render($r, $project, $tmp);
         } catch (\Throwable $e) {
             Logger::error('Render #' . $renderId . ': ' . $e->getMessage());
             Database::update('renders', ['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 2000)], 'id = ?', [$renderId]);
@@ -92,35 +102,75 @@ final class FilmRenderer
         $list = '';
         $srt = [];
         $t = 0.0;
-        $vf = "scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=30,format=yuv420p";
         foreach ($plan as $i => $p) {
             $n = $i + 1;
+            $scene = $p['scene'];
             Database::update('renders', ['progress' => 'adegan ' . $n . '/' . count($plan)], 'id = ?', [$r['id']]);
-            $dur = $p['type'] === 'video' ? (self::duration($p['path']) ?: $p['seconds']) : $p['seconds'];
-            $segSrt = self::sceneSrt($p['scene'], $dur);
-            $filter = $vf;
-            if ($subs && $segSrt !== '') {
-                file_put_contents("s$n.srt", $segSrt);
-                $style = 'FontName=DejaVu Sans,FontSize=' . ($w < $h ? 9 : 14) . ',PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=1.5,Shadow=0,MarginV=' . ($w < $h ? 38 : 18) . ',WrapStyle=0';
-                $filter .= ",subtitles=s$n.srt" . ($font ? ':fontsdir=' . $font : '') . ":force_style='" . $style . "'";
+            $srcDur = $p['type'] === 'video' ? (self::duration($p['path']) ?: $p['seconds']) : $p['seconds'];
+            // Suara dialog: diletakkan berurutan mulai 0,4 dtk, jeda 0,3 dtk
+            $voices = AudioLibrary::sceneVoices($project, $scene);
+            $placed = [];
+            $cursor = 0.4;
+            foreach ($scene['dlg'] as $li => $d) {
+                if (isset($voices[$li]) && $voices[$li]['duration'] > 0) {
+                    $placed[$li] = [$cursor, $voices[$li]];
+                    $cursor += $voices[$li]['duration'] + 0.3;
+                }
             }
+            $dur = max($srcDur, $placed ? $cursor + 0.3 : 0);
+            $cues = self::cues($scene, $dur, $placed);
+            if ($subs && $cues) {
+                file_put_contents("s$n.srt", self::srtText($cues));
+            }
+            $sfx = AudioLibrary::sfx((int) $scene['id']);
+            $sfxPath = $sfx ? Storage::resolve($project['uuid'], $sfx['path']) : null;
+
             $args = [$ff, '-y', '-hide_banner', '-loglevel', 'error'];
             if ($p['type'] === 'video') {
-                $hasAudio = self::hasAudio($p['path']);
-                array_push($args, '-i', $p['path'], '-f', 'lavfi', '-t', (string) $dur, '-i', 'anullsrc=r=44100:cl=stereo',
-                    '-map', '0:v:0', '-map', $hasAudio ? '0:a:0' : '1:a:0', '-t', (string) $dur);
+                array_push($args, '-i', $p['path']);
             } elseif ($p['type'] === 'image') {
-                array_push($args, '-loop', '1', '-t', (string) $dur, '-i', $p['path'], '-f', 'lavfi', '-t', (string) $dur, '-i', 'anullsrc=r=44100:cl=stereo',
-                    '-map', '0:v:0', '-map', '1:a:0', '-t', (string) $dur);
+                array_push($args, '-loop', '1', '-t', (string) $dur, '-i', $p['path']);
             } else {
-                array_push($args, '-f', 'lavfi', '-t', (string) $dur, '-i', "color=c=black:s={$w}x{$h}:r=30", '-f', 'lavfi', '-t', (string) $dur, '-i', 'anullsrc=r=44100:cl=stereo',
-                    '-map', '0:v:0', '-map', '1:a:0', '-t', (string) $dur);
+                array_push($args, '-f', 'lavfi', '-t', (string) $dur, '-i', "color=c=black:s={$w}x{$h}:r=30");
             }
-            array_push($args, '-vf', $filter, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', '30',
+            array_push($args, '-f', 'lavfi', '-t', (string) $dur, '-i', 'anullsrc=r=44100:cl=stereo');
+            $idx = 2;
+            $vf = "[0:v]scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=30";
+            if ($p['type'] === 'video' && $dur > $srcDur + 0.05) {
+                $vf .= ',tpad=stop_mode=clone:stop_duration=' . round($dur - $srcDur + 0.1, 2); // bekukan frame terakhir bila suara lebih panjang
+            }
+            if ($subs && $cues) {
+                $style = 'FontName=DejaVu Sans,FontSize=' . ($w < $h ? 9 : 14) . ',PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=1.5,Shadow=0,MarginV=' . ($w < $h ? 38 : 18) . ',WrapStyle=0';
+                $vf .= ",subtitles=s$n.srt" . ($font ? ':fontsdir=' . $font : '') . ":force_style='" . $style . "'";
+            }
+            $vf .= ',format=yuv420p[v]';
+            $mix = ['[1:a]anull[base]'];
+            $labels = ['[base]'];
+            if ($p['type'] === 'video' && self::hasAudio($p['path'])) {
+                $vol = max(0, min(100, (int) ($scene['video_volume'] ?? 100))) / 100;
+                $mix[] = "[0:a]aresample=44100,volume=$vol[orig]";
+                $labels[] = '[orig]';
+            }
+            foreach ($placed as $li => [$at, $v]) {
+                array_push($args, '-i', $v['path']);
+                $ms = (int) round($at * 1000);
+                $mix[] = "[$idx:a]aresample=44100,aformat=channel_layouts=stereo,adelay=$ms|$ms,volume=1.6[vo$li]";
+                $labels[] = "[vo$li]";
+                $idx++;
+            }
+            if ($sfxPath) {
+                array_push($args, '-i', $sfxPath);
+                $mix[] = "[$idx:a]aresample=44100,aformat=channel_layouts=stereo,volume=" . ((int) $sfx['volume'] / 100) . '[sfx]';
+                $labels[] = '[sfx]';
+                $idx++;
+            }
+            $mix[] = implode('', $labels) . 'amix=inputs=' . count($labels) . ':duration=first:normalize=0[a]';
+            array_push($args, '-filter_complex', $vf . ';' . implode(';', $mix), '-map', '[v]', '-map', '[a]', '-t', (string) $dur,
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-r', '30',
                 '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', "seg$n.mp4");
-            self::exec($args, 'Adegan ' . (int) $p['scene']['scene_number']);
+            self::exec($args, 'Adegan ' . (int) $scene['scene_number']);
             $real = self::duration("seg$n.mp4") ?: $dur;
-            foreach (self::cues($p['scene'], $real) as [$a, $b, $text]) {
+            foreach ($cues as [$a, $b, $text]) {
                 $srt[] = [$t + $a, $t + $b, $text];
             }
             $t += $real;
@@ -130,7 +180,23 @@ final class FilmRenderer
         Database::update('renders', ['progress' => 'menggabungkan'], 'id = ?', [$r['id']]);
         $outDir = Storage::projectDir($project['uuid']) . '/render';
         $name = 'film_' . (int) $r['id'] . '_' . date('Ymd_His') . '.mp4';
-        self::exec([$ff, '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', '-movflags', '+faststart', "$outDir/$name"], 'Penggabungan');
+        $music = AudioLibrary::music((int) $project['id']);
+        $musicPath = ($music && !empty($opt['music'])) ? Storage::resolve($project['uuid'], $music['path']) : null;
+        if (!is_dir($outDir)) {
+            mkdir($outDir, 0775, true);
+        }
+        if ($musicPath) {
+            self::exec([$ff, '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', 'joined.mp4'], 'Penggabungan');
+            Database::update('renders', ['progress' => 'menambah musik'], 'id = ?', [$r['id']]);
+            $total = self::duration('joined.mp4') ?: $t;
+            $mv = (int) $music['volume'] / 100;
+            $fade = max(0, round($total - 2, 2));
+            self::exec([$ff, '-y', '-hide_banner', '-loglevel', 'error', '-i', 'joined.mp4', '-stream_loop', '-1', '-i', $musicPath,
+                '-filter_complex', "[1:a]aresample=44100,aformat=channel_layouts=stereo,volume=$mv,afade=t=in:d=1,afade=t=out:st=$fade:d=2[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]",
+                '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', (string) $total, '-movflags', '+faststart', "$outDir/$name"], 'Musik latar');
+        } else {
+            self::exec([$ff, '-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', '-movflags', '+faststart', "$outDir/$name"], 'Penggabungan');
+        }
         $srtName = preg_replace('/\.mp4$/', '.srt', $name);
         file_put_contents("$outDir/$srtName", self::srtText($srt));
         Database::update('renders', [
@@ -143,17 +209,67 @@ final class FilmRenderer
         }
     }
 
-    /** Dialog adegan dibagi rata sepanjang durasi (belum ada timing suara). Teks persis naskah. */
-    private static function cues(array $scene, float $dur): array
+    /** Export Studio: ubah hasil render ke rasio/ukuran lain (latar blur, tanpa memotong gambar) atau MP3. */
+    private static function export(array $r, array $project, array $o): void
     {
-        $lines = array_values(array_filter(array_map(fn($d) => trim((string) ($d['line'] ?? '')), $scene['dlg'] ?? []), 'strlen'));
+        $src = Database::one("SELECT * FROM renders WHERE id = ? AND project_id = ? AND status = 'done'", [(int) ($o['source'] ?? 0), $project['id']]);
+        $in = $src ? Storage::resolve($project['uuid'], $src['output_path']) : null;
+        $preset = self::PRESETS[$o['preset'] ?? ''] ?? null;
+        if (!$in || !$preset) {
+            throw new \RuntimeException('Sumber render atau preset tidak ditemukan.');
+        }
+        [, $w, $h, $crf, $ext] = $preset;
+        $ff = SystemCheck::ffmpegBinary('FFMPEG_PATH', 'ffmpeg');
+        $outDir = Storage::projectDir($project['uuid']) . '/export';
+        if (!is_dir($outDir)) {
+            mkdir($outDir, 0775, true);
+        }
+        $name = 'export_' . (int) $r['id'] . '_' . $o['preset'] . '_' . date('Ymd_His') . '.' . $ext;
+        Database::update('renders', ['progress' => 'mengekspor'], 'id = ?', [$r['id']]);
+        if ($ext === 'mp3') {
+            self::exec([$ff, '-y', '-hide_banner', '-loglevel', 'error', '-i', $in, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', "$outDir/$name"], 'Ekspor audio');
+        } else {
+            $fc = "[0:v]split[a][b];[a]scale=$w:$h:force_original_aspect_ratio=increase,crop=$w:$h,boxblur=20:2[bg];"
+                . "[b]scale=$w:$h:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[v]";
+            self::exec([$ff, '-y', '-hide_banner', '-loglevel', 'error', '-i', $in, '-filter_complex', $fc, '-map', '[v]', '-map', '0:a?',
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) $crf, '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', "$outDir/$name"], 'Ekspor video');
+        }
+        Database::update('renders', [
+            'status' => 'done', 'progress' => 'selesai', 'error' => null, 'output_path' => 'export/' . $name,
+            'srt_path' => $src['srt_path'], 'duration_sec' => round(self::duration("$outDir/$name") ?: 0, 2), 'size_bytes' => filesize("$outDir/$name"),
+        ], 'id = ?', [$r['id']]);
+        if ((int) $project['current_step'] < 12) {
+            Database::update('projects', ['current_step' => 12, 'status' => 'completed'], 'id = ?', [$project['id']]);
+        }
+    }
+
+    /** Waktu subtitle: ikut suara bila ada; selain itu dialog dibagi rata. Teks persis naskah. */
+    private static function cues(array $scene, float $dur, array $placed = []): array
+    {
+        $lines = [];
+        foreach ($scene['dlg'] ?? [] as $i => $d) {
+            $l = trim((string) ($d['line'] ?? ''));
+            if ($l !== '') {
+                $lines[$i] = $l;
+            }
+        }
         if (!$lines) {
             return [];
         }
+        if ($placed) {
+            $out = [];
+            foreach ($lines as $i => $l) {
+                if (isset($placed[$i])) {
+                    [$at, $v] = $placed[$i];
+                    $out[] = [$at, $at + $v['duration'], $l];
+                }
+            }
+            return $out;
+        }
         $slot = $dur / count($lines);
         $out = [];
-        foreach ($lines as $i => $l) {
-            $out[] = [$i * $slot + 0.1, ($i + 1) * $slot - 0.1, $l];
+        foreach (array_values($lines) as $k => $l) {
+            $out[] = [$k * $slot + 0.1, ($k + 1) * $slot - 0.1, $l];
         }
         return $out;
     }

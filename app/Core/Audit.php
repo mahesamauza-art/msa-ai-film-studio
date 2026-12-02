@@ -63,6 +63,10 @@ final class Audit
             'ai_job_submitted' => 'Pekerjaan AIport dikirim',
             'ai_budget_set' => 'Anggaran AI diatur',
             'render_started' => 'Render film dimulai',
+            'export_started' => 'Ekspor dimulai',
+            'voice_line' => 'Suara dialog disimpan',
+            'audio_track' => 'Musik/SFX ditambahkan',
+            'scene_video_upload' => 'Video adegan diunggah',
         ][$action] ?? $action;
     }
 }

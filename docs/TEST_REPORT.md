@@ -131,3 +131,18 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 87 | Putar dengan Range (206); unduh MP4 dengan nama file proyek | ✅ |
 | 88 | Render ganda ditolak selama masih berjalan | ✅ |
 
+## v0.8.0 — Voice, Sound, Flow, Editor (audio), Export (uji dengan server ElevenLabs tiruan)
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 89 | Daftar suara ElevenLabs dimuat; suara dipasang ke MIKWO & CUCUNG | ✅ |
+| 90 | "Buat semua suara" hanya setelah centang persetujuan; perkiraan karakter & sisa kuota tampil | ✅ |
+| 91 | Teks dikirim ke ElevenLabs persis (bahasa Musi) — dicek di log server tiruan | ✅ |
+| 92 | Rekaman baru mengarsipkan yang lama; ubah teks naskah → "perlu dibuat ulang" | ✅ |
+| 93 | Unggah musik & SFX (validasi MIME), volume disimpan | ✅ |
+| 94 | Flow Assistant: salin prompt, unduh gambar, unggah video → terpasang ke adegan | ✅ |
+| 95 | Render: suara diletakkan berurutan, SFX & musik dicampur, frame terakhir ditahan bila suara lebih panjang | ✅ |
+| 96 | Subtitle .srt mengikuti waktu suara | ✅ |
+| 97 | Ekspor YouTube 1920×1080 (latar blur) & MP3; unduh dengan nama file proyek | ✅ |
+| 98 | Semua halaman modul 200 tanpa warning; menu tanpa label fase | ✅ |
+

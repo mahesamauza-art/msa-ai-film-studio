@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 use App\Controllers\AiController;
 use App\Controllers\EditorController;
+use App\Controllers\FlowController;
+use App\Controllers\SoundController;
+use App\Controllers\VoiceController;
 use App\Controllers\ApiConnectionsController;
 use App\Controllers\AssetController;
 use App\Controllers\AuditController;
@@ -95,11 +98,34 @@ $r->post('/projects/{uuid}/scenes/{id:\d+}/image/{img:\d+}/use', [SceneControlle
 $r->get('/media/scene/{id:\d+}/{img:\d+}', [SceneController::class, 'media']);
 
 // Film Editor (PHASE 7 awal)
-$r->get('/editor', [EditorController::class, 'picker']);
+$r->get('/{mode:editor|voice|sound|flow|export}', [EditorController::class, 'picker']);
 $r->get('/projects/{uuid}/editor', [EditorController::class, 'show']);
 $r->post('/projects/{uuid}/editor/render', [EditorController::class, 'render']);
 $r->get('/projects/{uuid}/editor/renders/{id:\d+}', [EditorController::class, 'status']);
 $r->get('/media/render/{id:\d+}', [EditorController::class, 'media']);
+$r->get('/projects/{uuid}/export', [EditorController::class, 'exports']);
+$r->post('/projects/{uuid}/export', [EditorController::class, 'export']);
+
+// Voice Studio (PHASE 5)
+$r->get('/projects/{uuid}/voice', [VoiceController::class, 'show']);
+$r->post('/projects/{uuid}/voice/refresh', [VoiceController::class, 'refreshVoices']);
+$r->post('/projects/{uuid}/voice/assign', [VoiceController::class, 'assign']);
+$r->post('/projects/{uuid}/voice/generate-all', [VoiceController::class, 'generateAll']);
+$r->post('/projects/{uuid}/voice/{scene:\d+}/{index:\d+}/generate', [VoiceController::class, 'generate']);
+$r->post('/projects/{uuid}/voice/{scene:\d+}/{index:\d+}/upload', [VoiceController::class, 'upload']);
+$r->get('/media/voice/{id:\d+}', [VoiceController::class, 'media']);
+
+// Sound Studio (PHASE 5)
+$r->get('/projects/{uuid}/sound', [SoundController::class, 'show']);
+$r->post('/projects/{uuid}/sound/music', [SoundController::class, 'uploadMusic']);
+$r->post('/projects/{uuid}/sound/sfx/{scene:\d+}', [SoundController::class, 'uploadSfx']);
+$r->post('/projects/{uuid}/sound/volumes', [SoundController::class, 'volumes']);
+$r->post('/projects/{uuid}/sound/{id:\d+}/remove', [SoundController::class, 'remove']);
+$r->get('/media/track/{id:\d+}', [SoundController::class, 'media']);
+
+// Flow Assistant (PHASE 6)
+$r->get('/projects/{uuid}/flow', [FlowController::class, 'show']);
+$r->post('/projects/{uuid}/flow/{scene:\d+}/upload', [FlowController::class, 'upload']);
 
 // Produksi otomatis via AIport
 $r->post('/projects/{uuid}/ai/budget', [AiController::class, 'budget']);
