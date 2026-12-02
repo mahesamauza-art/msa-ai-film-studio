@@ -105,6 +105,7 @@ cd /var/www/msa-film-studio && sudo -u www-data php bin/backup.php && sudo git p
 | `php bin/reset-password.php USERNAME` | Reset password jika lupa |
 | `sudo php bin/set-key.php gemini` | Simpan Gemini API key (dicek dulu, tersembunyi) |
 | `sudo php bin/set-key.php elevenlabs` | Simpan ElevenLabs API key |
+| `sudo php bin/set-key.php aiport` | Simpan AIport API key (cek saldo; untuk gambar & video otomatis) |
 
 ## E. Masalah umum
 | Gejala | Solusi |

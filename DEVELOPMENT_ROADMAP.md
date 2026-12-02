@@ -52,6 +52,12 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] Image Studio: unggah gambar dari Flow per adegan; opsional buat gambar dengan model gambar Gemini + foto aset sebagai referensi
 - [x] Storyboard (kartu sesuai rasio + timeline durasi) & Scene Manager (daftar + aksi cepat), tombol Salin prompt
 
+## Tambahan v0.4.5 — Produksi otomatis AIport ✅
+- [x] Gambar adegan otomatis (nano-banana img2img, foto aset terkunci sebagai referensi)
+- [x] Video adegan otomatis (minimax multimodal) untuk adegan yang disetujui
+- [x] Perkiraan rupiah + persetujuan Owner + batas anggaran per proyek sebelum saldo dipakai
+- [x] Pemantauan job (browser + cron tiap menit), unduh & pasang hasil, refund bila gagal
+
 ## PHASE 5 — ElevenLabs & Voice Studio
 - Daftar suara dari akun, profil suara per karakter, Voice ID disimpan
 - TTS per baris dialog, narasi, SFX; preview, unduh, simpan per scene

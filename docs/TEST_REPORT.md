@@ -104,3 +104,19 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 70 | Transisi status tidak sah ditolak; revisi wajib catatan | ✅ |
 | 71 | Langkah produksi maju ke 6–7 | ✅ |
 | 72 | Tampilan HP tanpa error konsol | ✅ |
+
+## v0.4.5 — Produksi otomatis AIport (uji dengan server tiruan AIport)
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 73 | Halaman perkiraan biaya: gambar Rp 463/adegan, video 8 dtk × Rp 463 = Rp 3.704 (720p); adegan terkunci/sudah punya hasil dilewati dengan alasan | ✅ |
+| 74 | Tanpa batas anggaran → ditolak; tanpa centang setuju → ditolak; total berubah → ditolak | ✅ |
+| 75 | Terpakai + perkiraan > batas anggaran → ditolak dengan rincian rupiah | ✅ |
+| 76 | Kirim gambar: foto aset diunggah (cache sha1), prompt adegan + referensi dikirim; kirim ganda saat masih proses → ditolak | ✅ |
+| 77 | Polling: processing → done → hasil diunduh, divalidasi (finfo), dipasang sebagai gambar utama; biaya asli dicatat | ✅ |
+| 78 | Video hanya untuk adegan disetujui + bergambar; status generating → completed; proyek maju ke langkah 10 | ✅ |
+| 79 | Video diputar dengan Range (206); tanpa login → dialihkan ke login | ✅ |
+| 80 | Job gagal (refund) → adegan kembali "Disetujui", pesan galat tersimpan | ✅ |
+| 81 | Cron `bin/poll-jobs.php` memproses job tanpa browser terbuka | ✅ |
+| 82 | API Connections: cek saldo, simpan model & resolusi, riwayat 8 job | ✅ |
+
