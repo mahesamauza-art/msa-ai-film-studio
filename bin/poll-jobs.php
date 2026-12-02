@@ -14,10 +14,7 @@ use App\Services\AIport;
 use App\Services\AiProduction;
 
 Setting::set('aiport_poll_last', date('Y-m-d H:i:s'));
-if (!AIport::configured()) {
-    exit(0);
-}
-$jobs = Database::all("SELECT * FROM ai_jobs WHERE provider = 'aiport' AND status IN ('pending','processing','done') AND created_at >= (NOW() - INTERVAL 2 DAY) ORDER BY id LIMIT 20");
+$jobs = Database::all("SELECT * FROM ai_jobs WHERE (provider = 'gemini' OR " . (AIport::configured() ? "provider = 'aiport'" : '0') . ") AND status IN ('pending','processing','done') AND created_at >= (NOW() - INTERVAL 2 DAY) ORDER BY id LIMIT 20");
 foreach ($jobs as $job) {
     $after = AiProduction::refresh($job);
     if (in_array('-v', $argv, true)) {

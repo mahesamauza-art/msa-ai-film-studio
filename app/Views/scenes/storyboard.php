@@ -27,7 +27,7 @@ $ratioCls = ['9:16' => 'aspect-[9/16]', '16:9' => 'aspect-video', '1:1' => 'aspe
                         <?php if ($j = ($aiJobs[$s['id']] ?? null)): ?>
                             <div class="absolute inset-x-0 bottom-0 bg-black/75 text-[11px] text-amber-200 px-2 py-1.5 flex items-center gap-1.5" data-job-poll="<?= url($base . '/ai/jobs/' . $j['id']) ?>">
                                 <span class="spinner !h-3 !w-3 !border-2"></span>
-                                <span><?= $j['kind'] === 'video' ? 'Video' : 'Gambar' ?> dibuat AIport · <span data-job-status>menunggu</span> · <?= e(time_ago($j['created_at'])) ?></span>
+                                <span><?= $j['kind'] === 'video' ? 'Video' : 'Gambar' ?> dibuat <?= $j['provider'] === 'gemini' ? 'Gemini' : 'AIport' ?> · <span data-job-status>menunggu</span> · <?= e(time_ago($j['created_at'])) ?></span>
                             </div>
                         <?php endif; ?>
                         <span class="absolute top-2 left-2 grid place-items-center w-7 h-7 rounded-full bg-black/70 text-white text-xs font-bold"><?= (int) $s['scene_number'] ?></span>

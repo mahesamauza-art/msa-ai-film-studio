@@ -127,6 +127,30 @@ final class AiController
         Http::redirect(count($items) === 1 ? '/projects/' . $uuid . '/scenes/' . $items[0]['scene']['id'] . '#ai' : '/projects/' . $uuid . '/storyboard');
     }
 
+    /** Antrekan gambar Gemini untuk semua adegan yang bisa disunting & belum punya gambar. */
+    public function geminiBatch(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        if (\App\Services\Gemini::imageModel() === '') {
+            Flash::set('error', 'Pilih dulu "Model gambar" Gemini di API Connections.');
+            Http::redirect("/projects/$uuid/storyboard");
+        }
+        $regen = Http::input('regen') === '1';
+        $n = 0;
+        foreach (Scene::forProject((int) $p['id']) as $s) {
+            $busy = (bool) Database::value("SELECT COUNT(*) FROM ai_jobs WHERE scene_id = ? AND kind = 'image' AND status IN ('pending','processing','done')", [$s['id']]);
+            if ($busy || !Scene::editable($s) || ($s['image_id'] && !$regen)) {
+                continue;
+            }
+            AiProduction::queueGemini($p, $s);
+            $n++;
+        }
+        Flash::set($n ? 'success' : 'error', $n
+            ? "$n adegan masuk antrean Gemini. Gambar dibuat satu per satu (±30 dtk per adegan) dan muncul sendiri di Storyboard."
+            : 'Tidak ada adegan yang perlu dibuat (semua sudah punya gambar, terkunci, atau sedang diproses).');
+        Http::redirect("/projects/$uuid/storyboard");
+    }
+
     /** Status job (JSON) untuk polling halaman adegan. */
     public function job(string $uuid, string $id): void
     {

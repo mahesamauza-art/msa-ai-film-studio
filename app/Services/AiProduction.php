@@ -76,6 +76,85 @@ final class AiProduction
         return $urls;
     }
 
+    /** Foto aset lokal (untuk Gemini): [[mime, path], ...] + keterangan, urutan karakter → lokasi → properti. */
+    public static function localRefs(array $scene, ?array &$legend = null): array
+    {
+        $refs = [];
+        $legend = [];
+        $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
+        $assets = Scene::assets($scene);
+        foreach (['character', 'location', 'prop'] as $type) {
+            foreach ($assets[$type] ?? [] as $a) {
+                if (!$a['main_image_id'] || count($refs) >= 6) {
+                    continue;
+                }
+                $img = Database::one('SELECT * FROM asset_images WHERE id = ?', [$a['main_image_id']]);
+                $path = $img ? Asset::imagePath($a, $img) : null;
+                if ($path) {
+                    $refs[] = [$img['mime'], $path];
+                    $legend[] = 'Gambar referensi ' . count($refs) . ' = ' . $names[$type] . ' ' . mb_strtoupper($a['name']);
+                }
+            }
+        }
+        return $refs;
+    }
+
+    /** Antrekan gambar Gemini (diproses satu per satu oleh pemantau/cron). */
+    public static function queueGemini(array $project, array $scene): int
+    {
+        $id = Database::insert('ai_jobs', [
+            'project_id' => $project['id'], 'scene_id' => $scene['id'], 'provider' => 'gemini', 'kind' => 'image',
+            'model' => Gemini::imageModel(), 'remote_job_id' => null, 'status' => 'pending', 'estimated_idr' => 0,
+            'params' => json_encode(['queued' => true]), 'created_by' => Auth::id(),
+        ]);
+        Audit::log('ai_job_submitted', 'project', (int) $project['id'], ['scene' => (int) $scene['scene_number'], 'kind' => 'image', 'provider' => 'gemini']);
+        return $id;
+    }
+
+    private static function processGemini(array $job): array
+    {
+        $scene = Database::one('SELECT s.*, p.uuid FROM scenes s JOIN projects p ON p.id = s.project_id WHERE s.id = ?', [$job['scene_id']]);
+        $project = Database::one('SELECT * FROM projects WHERE id = ?', [$job['project_id']]);
+        if (!$scene || !$project) {
+            return ['status' => 'failed', 'error' => 'Adegan tidak ditemukan.'];
+        }
+        if (!in_array($scene['status'], Scene::EDITABLE, true)) {
+            return ['status' => 'failed', 'error' => 'Adegan sudah disetujui/terkunci; gambar tidak dibuat.'];
+        }
+        Database::update('ai_jobs', ['status' => 'processing'], 'id = ?', [$job['id']]);
+        $legend = [];
+        $refs = self::localRefs($scene, $legend);
+        $prompt = ($scene['image_prompt'] ?: ScenePrompt::image($project, $scene, Scene::assets($scene))) . self::castRules($scene, $legend);
+        @set_time_limit(240);
+        try {
+            $r = Gemini::generateImage($prompt, $refs, $project['aspect_ratio'], (int) $project['id']);
+        } catch (GeminiException $e) {
+            return ['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500)];
+        }
+        $dir = Scene::imageDir($scene['uuid'], (int) $scene['id']);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$r['mime']] ?? 'png';
+        $name = date('Ymd_His') . '_gemini_' . (int) $job['id'] . '.' . $ext;
+        file_put_contents("$dir/$name", $r['bytes']);
+        $real = (new \finfo(FILEINFO_MIME_TYPE))->file("$dir/$name") ?: '';
+        if (!in_array($real, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            @unlink("$dir/$name");
+            return ['status' => 'failed', 'error' => 'Hasil Gemini bukan gambar yang valid.'];
+        }
+        $imgId = Database::insert('scene_images', ['scene_id' => $scene['id'], 'path' => $name, 'mime' => $real, 'source' => 'ai', 'prompt_used' => $prompt, 'created_by' => $job['created_by']]);
+        $fresh = Database::one('SELECT * FROM scenes WHERE id = ?', [$scene['id']]);
+        if ($fresh && in_array($fresh['status'], Scene::EDITABLE, true)) {
+            Scene::snapshot(Scene::hydrate($fresh), 'Sebelum gambar Gemini dipasang');
+            Database::update('scenes', ['image_id' => $imgId], 'id = ?', [$scene['id']]);
+        }
+        if ((int) $project['current_step'] < 7) {
+            Database::update('projects', ['current_step' => 7], 'id = ?', [$project['id']]);
+        }
+        return ['status' => 'imported', 'error' => null, 'model' => $r['model'] ?? $job['model'], 'local_path' => 'images/scene_' . (int) $scene['id'] . '/' . $name];
+    }
+
     /** Aturan tambahan agar model tidak menggandakan/menukar tokoh. */
     public static function castRules(array $scene, array $legend): string
     {
@@ -168,6 +247,25 @@ final class AiProduction
             $job = Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
             if (!in_array($job['status'], ['pending', 'processing', 'done'], true)) {
                 return $job;
+            }
+            if ($job['provider'] === 'gemini') {
+                // Satu per satu (antrean): hanya job Gemini tertua yang dikerjakan, agar tidak kena limit
+                $oldest = (int) Database::value("SELECT MIN(id) FROM ai_jobs WHERE provider = 'gemini' AND status IN ('pending','processing')");
+                if ($oldest !== (int) $job['id'] || !(int) Database::value("SELECT GET_LOCK('msa_gemini_queue', 0)")) {
+                    return $job;
+                }
+                try {
+                    try {
+                        $res = self::processGemini($job);
+                    } catch (\Throwable $e) {
+                        Logger::error('Antrean Gemini #' . $job['id'] . ': ' . $e->getMessage());
+                        $res = ['status' => 'failed', 'error' => 'Kesalahan saat membuat gambar Gemini. Lihat log.'];
+                    }
+                    Database::update('ai_jobs', $res, 'id = ?', [$job['id']]);
+                } finally {
+                    Database::value("SELECT RELEASE_LOCK('msa_gemini_queue')");
+                }
+                return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
             }
             $r = AIport::job($job['remote_job_id']);
             $upd = ['credits_used' => $r['credits_used'], 'refunded' => $r['refunded'] ? 1 : 0];

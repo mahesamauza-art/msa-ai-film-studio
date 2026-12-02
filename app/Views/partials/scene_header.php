@@ -41,11 +41,17 @@ $target = (int) $p['target_duration_sec'];
             $aiSpent = \App\Services\AiProduction::spent((int) $p['id']); ?>
             <div class="rounded-xl bg-ink-850 p-3 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span class="text-slate-300 font-medium">⚡ Produksi otomatis (AIport)</span>
-                    <span class="text-slate-500">Anggaran: Rp <?= number_format($aiSpent, 0, ',', '.') ?> / <?= $aiBudget > 0 ? 'Rp ' . number_format($aiBudget, 0, ',', '.') : 'belum diatur' ?></span>
+                    <span class="text-slate-300 font-medium">⚡ Produksi otomatis</span>
+                    <span class="text-slate-500">Anggaran AIport: Rp <?= number_format($aiSpent, 0, ',', '.') ?> / <?= $aiBudget > 0 ? 'Rp ' . number_format($aiBudget, 0, ',', '.') : 'belum diatur' ?></span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-secondary text-xs">🖼️ Gambar semua adegan</a>
+                    <?php if (\App\Services\Gemini::imageModel() !== ''):
+                        $needImg = count(array_filter($scenes, fn($x) => !$x['image_id'] && \App\Models\Scene::editable($x))); ?>
+                        <form method="post" action="<?= url($base . '/ai/gemini-batch') ?>" data-confirm="Buat gambar <?= $needImg ?> adegan yang belum bergambar dengan Gemini (<?= e(\App\Services\Gemini::imageModel()) ?>)? Biaya ditagih ke akun Google Anda, bukan saldo AIport.">
+                            <?= csrf_field() ?><button class="btn btn-primary text-xs">✨ Gambar semua adegan (Gemini)</button>
+                        </form>
+                    <?php endif; ?>
+                    <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-secondary text-xs">🖼️ Gambar semua adegan (AIport)</a>
                     <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video adegan yang disetujui</a>
                 </div>
                 <p class="text-[11px] text-slate-500">Selalu ada halaman perkiraan biaya & persetujuan sebelum saldo dipakai.</p>
