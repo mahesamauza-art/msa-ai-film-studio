@@ -54,7 +54,14 @@ $target = (int) $p['target_duration_sec'];
                     <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-secondary text-xs">🖼️ Gambar semua adegan (AIport)</a>
                     <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video adegan yang disetujui</a>
                 </div>
-                <p class="text-[11px] text-slate-500">Selalu ada halaman perkiraan biaya & persetujuan sebelum saldo dipakai.</p>
+                <?php $co = \App\Services\AiProduction::charsOnly((int) $p['id']); ?>
+                <form method="post" action="<?= url($base . '/ai/mode') ?>" class="flex flex-wrap items-center gap-2 text-xs">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="chars_only" value="<?= $co ? '0' : '1' ?>">
+                    <span class="text-slate-400">Dikirim ke AI: <b class="text-white"><?= $co ? 'hanya karakter' : 'karakter + lokasi + properti' ?></b></span>
+                    <button class="btn btn-ghost text-xs !px-2 !py-1"><?= $co ? 'Nyalakan lagi lokasi & properti' : 'Matikan lokasi & properti' ?></button>
+                </form>
+                <p class="text-[11px] text-slate-500">AIport selalu menampilkan perkiraan biaya & persetujuan sebelum saldo dipakai.</p>
             </div>
         <?php endif; ?>
     <?php else: ?>

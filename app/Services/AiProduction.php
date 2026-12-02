@@ -61,7 +61,7 @@ final class AiProduction
         $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
         // Karakter dulu, lalu lokasi, lalu properti — urutan sama dengan keterangan di prompt
         foreach (['character', 'location', 'prop'] as $type) {
-            foreach (Scene::assets($scene)[$type] ?? [] as $a) {
+            foreach (self::aiAssets($scene)[$type] ?? [] as $a) {
                 if (!$a['main_image_id']) {
                     continue;
                 }
@@ -76,13 +76,43 @@ final class AiProduction
         return $urls;
     }
 
+    /** Mode "hanya karakter": lokasi & properti tidak dikirim ke AI (latar bebas sesuai judul adegan). */
+    public static function charsOnly(int $projectId): bool
+    {
+        return Setting::get('ai_chars_only_p' . $projectId) === '1';
+    }
+
+    public static function setCharsOnly(int $projectId, bool $on): void
+    {
+        Setting::set('ai_chars_only_p' . $projectId, $on ? '1' : '0');
+    }
+
+    /** Aset yang dipakai AI untuk adegan ini (memperhatikan mode "hanya karakter"). */
+    public static function aiAssets(array $scene): array
+    {
+        $a = Scene::assets($scene);
+        if (self::charsOnly((int) $scene['project_id'])) {
+            $a['location'] = [];
+            $a['prop'] = [];
+        }
+        return $a;
+    }
+
+    public static function imagePrompt(array $project, array $scene, array $legend): string
+    {
+        $base = self::charsOnly((int) $project['id']) || !$scene['image_prompt']
+            ? ScenePrompt::image($project, $scene, self::aiAssets($scene))
+            : $scene['image_prompt'];
+        return $base . self::castRules($scene, $legend);
+    }
+
     /** Foto aset lokal (untuk Gemini): [[mime, path], ...] + keterangan, urutan karakter → lokasi → properti. */
     public static function localRefs(array $scene, ?array &$legend = null): array
     {
         $refs = [];
         $legend = [];
         $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
-        $assets = Scene::assets($scene);
+        $assets = self::aiAssets($scene);
         foreach (['character', 'location', 'prop'] as $type) {
             foreach ($assets[$type] ?? [] as $a) {
                 if (!$a['main_image_id'] || count($refs) >= 6) {
@@ -124,7 +154,7 @@ final class AiProduction
         Database::update('ai_jobs', ['status' => 'processing'], 'id = ?', [$job['id']]);
         $legend = [];
         $refs = self::localRefs($scene, $legend);
-        $prompt = ($scene['image_prompt'] ?: ScenePrompt::image($project, $scene, Scene::assets($scene))) . self::castRules($scene, $legend);
+        $prompt = self::imagePrompt($project, $scene, $legend);
         @set_time_limit(240);
         try {
             $r = Gemini::generateImage($prompt, $refs, $project['aspect_ratio'], (int) $project['id']);
@@ -162,7 +192,7 @@ final class AiProduction
         $out = [];
         if ($legend) {
             $out[] = 'KETERANGAN GAMBAR REFERENSI: ' . implode('; ', $legend) . '. Tiru wajah, rambut, pakaian, dan bentuk persis dari referensinya masing-masing.';
-            $out[] = 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar lokasi lengkap.';
+            $out[] = 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar sesuai judul adegan (bukan latar polos).';
         }
         if ($chars) {
             $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';
@@ -186,10 +216,9 @@ final class AiProduction
 
     public static function submitImage(array $project, array $scene, int $estimate): int
     {
-        $prompt = $scene['image_prompt'] ?: ScenePrompt::image($project, $scene, Scene::assets($scene));
         $legend = [];
         $refs = AIport::IMAGE_MODELS[AIport::imageModel()][1] === 'img2img' ? self::assetRefUrls($scene, $legend) : [];
-        $prompt .= self::castRules($scene, $legend);
+        $prompt = self::imagePrompt($project, $scene, $legend);
         [$jobId, $model] = AIport::submitImage($prompt, $refs, $project['aspect_ratio']);
         return self::record($project, $scene, 'image', $model, $jobId, $estimate, ['refs' => count($refs), 'resolution' => AIport::imageResolution()]);
     }
@@ -204,7 +233,9 @@ final class AiProduction
         $legend = [];
         $extra = AIport::videoModel() === 'minimax-h3-multimodal' ? self::assetRefUrls($scene, $legend) : [];
         $seconds = AIport::videoSeconds((int) $scene['duration_sec']);
-        $prompt = $scene['video_prompt'] ?: ScenePrompt::video($project, $scene, Scene::assets($scene));
+        $prompt = self::charsOnly((int) $project['id']) || !$scene['video_prompt']
+            ? ScenePrompt::video($project, $scene, self::aiAssets($scene))
+            : $scene['video_prompt'];
         if ($extra) {
             // Gambar adegan = referensi 1, foto aset mulai referensi 2
             $legend = array_map(fn($l) => preg_replace_callback('/^Gambar referensi (\d+)/', fn($m) => 'Gambar referensi ' . ((int) $m[1] + 1), $l), $legend);

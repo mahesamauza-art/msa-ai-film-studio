@@ -28,6 +28,19 @@ final class AiController
         Http::back("/projects/$uuid/storyboard");
     }
 
+    /** Mode "hanya karakter": latar/interior & properti tidak dikirim ke AI. */
+    public function mode(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        $on = Http::input('chars_only') === '1';
+        AiProduction::setCharsOnly((int) $p['id'], $on);
+        Audit::log('settings_updated', 'project', (int) $p['id'], ['ai_chars_only' => $on]);
+        Flash::set('success', $on
+            ? 'Mode "Hanya karakter" aktif: AI hanya menerima CUCUNG & MIKWO; interior/lokasi & properti tidak dikirim. Latar mengikuti judul adegan.'
+            : 'Mode lengkap aktif: lokasi & properti terkunci ikut dikirim ke AI.');
+        Http::back("/projects/$uuid/storyboard");
+    }
+
     /** Halaman estimasi biaya — belum ada biaya yang dikeluarkan. */
     public function confirm(string $uuid): void
     {

@@ -269,24 +269,9 @@ final class SceneController
     {
         $p = $this->writable($uuid);
         $s = $this->editableScene($p, $id);
-        // Sama dengan jalur AIport: urutan karakter → lokasi → properti, diberi keterangan + aturan jumlah tokoh
-        $refs = $legend = [];
-        $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
-        $assets = Scene::assets($s);
-        foreach (['character', 'location', 'prop'] as $type) {
-            foreach ($assets[$type] ?? [] as $a) {
-                if (!$a['main_image_id'] || count($refs) >= 6) {
-                    continue;
-                }
-                $img = Database::one('SELECT * FROM asset_images WHERE id = ?', [$a['main_image_id']]);
-                $path = $img ? Asset::imagePath($a, $img) : null;
-                if ($path) {
-                    $refs[] = [$img['mime'], $path];
-                    $legend[] = 'Gambar referensi ' . count($refs) . ' = ' . $names[$type] . ' ' . mb_strtoupper($a['name']);
-                }
-            }
-        }
-        $prompt = ($s['image_prompt'] ?: ScenePrompt::image($p, $s, $assets)) . \App\Services\AiProduction::castRules($s, $legend);
+        $legend = [];
+        $refs = \App\Services\AiProduction::localRefs($s + ['project_id' => $p['id']], $legend);
+        $prompt = \App\Services\AiProduction::imagePrompt($p, $s, $legend);
         @set_time_limit(200);
         session_write_close();
         try {

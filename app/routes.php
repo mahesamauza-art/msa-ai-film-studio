@@ -95,6 +95,7 @@ $r->get('/media/scene/{id:\d+}/{img:\d+}', [SceneController::class, 'media']);
 
 // Produksi otomatis via AIport
 $r->post('/projects/{uuid}/ai/budget', [AiController::class, 'budget']);
+$r->post('/projects/{uuid}/ai/mode', [AiController::class, 'mode']);
 $r->get('/projects/{uuid}/ai/confirm', [AiController::class, 'confirm']);
 $r->post('/projects/{uuid}/ai/run', [AiController::class, 'run']);
 $r->post('/projects/{uuid}/ai/gemini-batch', [AiController::class, 'geminiBatch']);
