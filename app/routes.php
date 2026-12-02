@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AiController;
+use App\Controllers\EditorController;
 use App\Controllers\ApiConnectionsController;
 use App\Controllers\AssetController;
 use App\Controllers\AuditController;
@@ -92,6 +93,13 @@ $r->post('/projects/{uuid}/scenes/{id:\d+}/image', [SceneController::class, 'upl
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image/ai', [SceneController::class, 'generateImage']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image/{img:\d+}/use', [SceneController::class, 'useImage']);
 $r->get('/media/scene/{id:\d+}/{img:\d+}', [SceneController::class, 'media']);
+
+// Film Editor (PHASE 7 awal)
+$r->get('/editor', [EditorController::class, 'picker']);
+$r->get('/projects/{uuid}/editor', [EditorController::class, 'show']);
+$r->post('/projects/{uuid}/editor/render', [EditorController::class, 'render']);
+$r->get('/projects/{uuid}/editor/renders/{id:\d+}', [EditorController::class, 'status']);
+$r->get('/media/render/{id:\d+}', [EditorController::class, 'media']);
 
 // Produksi otomatis via AIport
 $r->post('/projects/{uuid}/ai/budget', [AiController::class, 'budget']);

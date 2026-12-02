@@ -29,7 +29,7 @@
   document.querySelectorAll('[data-job-poll]').forEach((box) => {
     const url = box.dataset.jobPoll;
     const label = box.querySelector('[data-job-status]');
-    const names = { pending: 'menunggu antrean', processing: 'diproses', done: 'mengunduh hasil', imported: 'selesai', failed: 'gagal' };
+    const names = { queued: 'antre', pending: 'menunggu antrean', processing: 'diproses', done: 'mengunduh hasil', imported: 'selesai', failed: 'gagal' };
     let tries = 0;
     const tick = async () => {
       tries++;

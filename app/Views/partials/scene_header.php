@@ -54,6 +54,7 @@ $target = (int) $p['target_duration_sec'];
                     <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-secondary text-xs">🖼️ Gambar semua adegan (AIport)</a>
                     <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video disetujui (AIport)</a>
                     <a href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video disetujui (Gemini Veo)</a>
+                    <a href="<?= url($base . '/editor') ?>" class="btn btn-secondary text-xs">🎞️ Film Editor (gabung jadi MP4)</a>
                 </div>
                 <?php $co = \App\Services\AiProduction::charsOnly((int) $p['id']); ?>
                 <form method="post" action="<?= url($base . '/ai/mode') ?>" class="flex flex-wrap items-center gap-2 text-xs">

@@ -21,3 +21,8 @@ foreach ($jobs as $job) {
         echo "#{$job['id']} {$job['kind']} {$job['status']} -> {$after['status']}" . ($after['error'] ? " ({$after['error']})" : '') . PHP_EOL;
     }
 }
+
+// Render film yang masih antre (bila tidak bisa dimulai langsung dari halaman)
+foreach (Database::all("SELECT id FROM renders WHERE status = 'queued' AND created_at <= (NOW() - INTERVAL 1 MINUTE) ORDER BY id LIMIT 1") as $r) {
+    App\Services\FilmRenderer::run((int) $r['id']);
+}

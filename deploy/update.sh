@@ -44,6 +44,11 @@ chown root:www-data .env && chmod 640 .env
 chmod 755 deploy/*.sh
 systemctl reload php8.3-fpm 2>/dev/null || true
 
+# Font untuk subtitle Film Editor (kecil, sekali pasang)
+if ! fc-list 2>/dev/null | grep -qi dejavu; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q fonts-dejavu-core >/dev/null 2>&1 && ok "Font subtitle dipasang." || true
+fi
+
 # Cron: cek hasil gambar/video AIport tiap menit (aman bila AIport belum dipakai)
 cat > /etc/cron.d/msa-film-jobs <<CRON
 * * * * * www-data php $APP_DIR/bin/poll-jobs.php >/dev/null 2>&1

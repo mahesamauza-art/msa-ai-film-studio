@@ -105,7 +105,7 @@ ok "Backup konfigurasi: $BACKUP_DIR"
 HAS_DB=0
 if command -v mariadbd >/dev/null 2>&1 || command -v mysqld >/dev/null 2>&1; then HAS_DB=1; fi
 
-PKGS=(php$PHPV-fpm php$PHPV-cli php$PHPV-mysql php$PHPV-curl php$PHPV-mbstring php$PHPV-xml php$PHPV-gd php$PHPV-zip php$PHPV-intl certbot python3-certbot-nginx git unzip)
+PKGS=(php$PHPV-fpm php$PHPV-cli php$PHPV-mysql php$PHPV-curl php$PHPV-mbstring php$PHPV-xml php$PHPV-gd php$PHPV-zip php$PHPV-intl certbot python3-certbot-nginx git unzip fonts-dejavu-core)
 (( HAS_NGINX )) || PKGS+=(nginx)
 (( HAS_DB )) || PKGS+=(mariadb-server)
 command -v ffmpeg >/dev/null 2>&1 || PKGS+=(ffmpeg)

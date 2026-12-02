@@ -71,7 +71,7 @@ final class Catalog
             ['Flow Assistant', '/module/flow', 6, 'M5 4l14 8-14 8V4z'],
             ['Voice Studio', '/module/voice', 5, 'M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3'],
             ['Sound Studio', '/module/sound', 5, 'M9 18V5l12-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zm12-2a3 3 0 11-6 0 3 3 0 016 0z'],
-            ['Film Editor', '/module/editor', 7, 'M6 3v18M18 3v18M3 8h6M3 16h6M15 8h6M15 16h6'],
+            ['Film Editor', '/editor', 4, 'M6 3v18M18 3v18M3 8h6M3 16h6M15 8h6M15 16h6'],
             ['Export Studio', '/module/export', 8, 'M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3'],
             ['API Connections', '/api-connections', 1, 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1'],
             ['Settings', '/settings', 1, 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 15H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 009 4.1V4a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 11h.1a2 2 0 110 4H21z'],

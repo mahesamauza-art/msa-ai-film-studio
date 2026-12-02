@@ -62,6 +62,7 @@ final class Audit
             'scene_image' => 'Gambar adegan ditambahkan',
             'ai_job_submitted' => 'Pekerjaan AIport dikirim',
             'ai_budget_set' => 'Anggaran AI diatur',
+            'render_started' => 'Render film dimulai',
         ][$action] ?? $action;
     }
 }

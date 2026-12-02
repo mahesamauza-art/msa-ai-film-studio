@@ -120,3 +120,14 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 81 | Cron `bin/poll-jobs.php` memproses job tanpa browser terbuka | ✅ |
 | 82 | API Connections: cek saldo, simpan model & resolusi, riwayat 8 job | ✅ |
 
+## v0.4.14 — Film Editor awal (FFmpeg)
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 83 | Rencana render: video adegan dipakai bila ada, selain itu gambar diam / layar hitam | ✅ |
+| 84 | Render di latar belakang; status "merender adegan 2/4" → selesai; halaman memuat ulang sendiri | ✅ |
+| 85 | Output H.264 + AAC 720×1280 (9:16), faststart; segmen tanpa audio diberi audio senyap | ✅ |
+| 86 | Subtitle dari dialog naskah persis (bahasa Musi) tertempel; file .srt waktu global benar | ✅ |
+| 87 | Putar dengan Range (206); unduh MP4 dengan nama file proyek | ✅ |
+| 88 | Render ganda ditolak selama masih berjalan | ✅ |
+

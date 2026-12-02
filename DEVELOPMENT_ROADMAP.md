@@ -63,6 +63,12 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] Video adegan via Gemini Veo (resmi, predictLongRunning) dengan perkiraan rupiah & persetujuan
 - [x] Mode "hanya karakter" per proyek (lokasi & properti tidak dikirim ke AI)
 
+## PHASE 7 (awal) — Film Editor ✅ (v0.4.14)
+- [x] Gabung semua adegan → satu MP4 (video adegan; bila belum ada video → gambar diam sesuai durasi)
+- [x] Subtitle otomatis dari dialog naskah (teks persis), ditempel + file .srt
+- [x] Render di latar belakang (nice), status langsung di halaman, putar & unduh dari HP
+- [ ] Trim, transisi, musik, volume, suara karakter (setelah PHASE 5)
+
 ## PHASE 5 — ElevenLabs & Voice Studio
 - Daftar suara dari akun, profil suara per karakter, Voice ID disimpan
 - TTS per baris dialog, narasi, SFX; preview, unduh, simpan per scene
