@@ -163,7 +163,8 @@ final class AIport
     /** Unduh hasil (https saja) ke $dest; validasi jenis file. @return string mime */
     public static function download(string $url, string $dest, array $allowedMimes, int $maxMb = 400): string
     {
-        if (!str_starts_with($url, 'https://')) {
+        $localTest = str_starts_with(self::base(), 'http://127.0.0.1:') && str_starts_with($url, 'http://127.0.0.1:');
+        if (!str_starts_with($url, 'https://') && !$localTest) {
             throw new AIportException('URL hasil tidak aman.');
         }
         $dir = dirname($dest);
