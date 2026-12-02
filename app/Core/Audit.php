@@ -45,6 +45,17 @@ final class Audit
             'script_edited' => 'Naskah disunting',
             'script_approved' => 'Naskah disetujui',
             'gemini_tested' => 'Tes koneksi Gemini',
+            'asset_created' => 'Aset dibuat',
+            'asset_updated' => 'Aset diubah',
+            'asset_image_uploaded' => 'Foto aset diunggah',
+            'asset_locked' => 'Aset dikunci',
+            'asset_unlocked' => 'Kunci aset dibuka',
+            'asset_archived' => 'Aset diarsipkan',
+            'asset_restored' => 'Aset dipulihkan',
+            'asset_attached' => 'Aset dipasang ke proyek',
+            'asset_detached' => 'Aset dilepas dari proyek',
+            'asset_imported' => 'Aset diimpor dari outline',
+            'asset_ai_described' => 'Aset diisi AI dari foto',
         ][$action] ?? $action;
     }
 }

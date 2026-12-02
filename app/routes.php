@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Controllers\ApiConnectionsController;
+use App\Controllers\AssetController;
 use App\Controllers\AuditController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
@@ -52,6 +53,29 @@ $r->post('/projects/{uuid}/script/{id}/revise', [ScriptwriterController::class, 
 $r->post('/projects/{uuid}/script/{id}/save', [ScriptwriterController::class, 'save']);
 $r->post('/projects/{uuid}/script/{id}/approve', [ScriptwriterController::class, 'approve']);
 $r->get('/projects/{uuid}/script/{id}/download', [ScriptwriterController::class, 'download']);
+
+// Aset proyek (PHASE 3)
+$r->post('/projects/{uuid}/assets/import', [AssetController::class, 'importFromOutline']);
+$r->post('/projects/{uuid}/assets/{id}/detach', [AssetController::class, 'detach']);
+$r->get('/media/asset/{id:\d+}/{img:\d+}', [AssetController::class, 'media']);
+
+// Character Studio / Location Studio / Prop Library (PHASE 3)
+$S = '{slug:characters|locations|props}';
+$r->get("/$S", [AssetController::class, 'index']);
+$r->get("/$S/create", [AssetController::class, 'create']);
+$r->post("/$S", [AssetController::class, 'store']);
+$r->get("/$S/{id:\d+}", [AssetController::class, 'show']);
+$r->get("/$S/{id:\d+}/edit", [AssetController::class, 'edit']);
+$r->post("/$S/{id:\d+}", [AssetController::class, 'update']);
+$r->post("/$S/{id:\d+}/images", [AssetController::class, 'uploadImage']);
+$r->post("/$S/{id:\d+}/images/{img:\d+}/main", [AssetController::class, 'setMain']);
+$r->post("/$S/{id:\d+}/images/{img:\d+}/hide", [AssetController::class, 'hideImage']);
+$r->post("/$S/{id:\d+}/lock", [AssetController::class, 'lock']);
+$r->post("/$S/{id:\d+}/unlock", [AssetController::class, 'unlock']);
+$r->post("/$S/{id:\d+}/archive", [AssetController::class, 'archive']);
+$r->post("/$S/{id:\d+}/restore", [AssetController::class, 'restore']);
+$r->post("/$S/{id:\d+}/attach", [AssetController::class, 'attach']);
+$r->post("/$S/{id:\d+}/describe", [AssetController::class, 'describe']);
 
 // Modul fase berikutnya
 $r->get('/module/{slug}', [ModuleController::class, 'show']);

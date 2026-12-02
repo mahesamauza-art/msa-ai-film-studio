@@ -59,6 +59,22 @@
     })
   );
 
+  // Tombol salin teks (prompt) ke clipboard
+  document.querySelectorAll('[data-copy]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const el = document.querySelector(b.dataset.copy);
+      if (!el) return;
+      const text = el.innerText.trim();
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+        ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      const old = b.textContent; b.textContent = 'Tersalin ✓';
+      setTimeout(() => { b.textContent = old; }, 1500);
+    })
+  );
+
   // Preview gambar sebelum upload
   document.querySelectorAll('input[type="file"][data-preview]').forEach((input) =>
     input.addEventListener('change', () => {

@@ -73,6 +73,9 @@ final class ProjectController
                 ['project', $p['id']]
             ),
             'maxImageMb' => (int) Env::get('UPLOAD_MAX_IMAGE_MB', '10'),
+            'assets' => \App\Models\Asset::forProject((int) $p['id']),
+            'approvedOutline' => \App\Models\Script::activeApproved((int) $p['id'], 'outline'),
+            'aiReady' => \App\Services\Gemini::configured(),
         ]);
     }
 

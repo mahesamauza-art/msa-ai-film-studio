@@ -32,7 +32,7 @@ ok "Kode terbaru diambil."
 
 sudo -u www-data php bin/migrate.php
 
-mkdir -p storage/{projects,backups,logs,tmp,sessions}
+mkdir -p storage/{projects,library,backups,logs,tmp,sessions}
 chown -R www-data:www-data storage
 chmod -R u+rwX,g+rwX,o-rwx storage
 chown root:www-data .env && chmod 640 .env

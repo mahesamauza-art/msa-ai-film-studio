@@ -179,7 +179,7 @@ chmod 640 "$ENV_FILE"
 # ---------------------------------------------------------------
 # 4. Izin folder
 # ---------------------------------------------------------------
-mkdir -p "$APP_DIR"/storage/{projects,backups,logs,tmp,sessions}
+mkdir -p "$APP_DIR"/storage/{projects,library,backups,logs,tmp,sessions}
 chown -R root:root "$APP_DIR"
 find "$APP_DIR" -path "$APP_DIR/storage" -prune -o -type d -exec chmod 755 {} +
 find "$APP_DIR" -path "$APP_DIR/storage" -prune -o -type f -exec chmod 644 {} +

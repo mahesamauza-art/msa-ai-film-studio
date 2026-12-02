@@ -75,6 +75,60 @@ $archived = $p['archived_at'] !== null;
             </ol>
         </section>
 
+        <section class="card p-5" id="aset">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 class="section-title">Karakter, Lokasi & Properti</h3>
+                <?php if (!$archived && $approvedOutline): ?>
+                    <form method="post" action="<?= url('/projects/' . $p['uuid'] . '/assets/import') ?>" data-loading="AI sedang menyusun tokoh, lokasi & properti dari outline…">
+                        <?= csrf_field() ?><button class="btn btn-secondary text-xs" <?= $aiReady ? '' : 'disabled' ?>>✨ Impor dari outline v<?= (int) $approvedOutline['version'] ?></button>
+                    </form>
+                <?php endif; ?>
+            </div>
+            <?php
+            $typeCfg = \App\Models\Asset::TYPES;
+            $any = $assets['character'] || $assets['location'] || $assets['prop'];
+            ?>
+            <?php if (!$any): ?>
+                <p class="text-sm text-slate-500"><?= $approvedOutline
+                    ? 'Belum ada aset. Ketuk "Impor dari outline" agar AI membuat tokoh, lokasi, dan properti dari outline yang disetujui.'
+                    : 'Setujui outline di AI Scriptwriter, lalu impor tokoh/lokasi/properti — atau tambahkan manual dari Character Studio.' ?></p>
+            <?php endif; ?>
+            <?php foreach ($assets as $t => $list): if (!$list) continue; ?>
+                <div class="mb-3">
+                    <div class="text-xs text-slate-500 mb-2"><?= e($typeCfg[$t]['label']) ?> (<?= count($list) ?>)</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <?php foreach ($list as $as): ?>
+                            <div class="rounded-xl bg-ink-850 border border-white/5 p-2 flex items-center gap-2">
+                                <a href="<?= url('/' . $typeCfg[$t]['slug'] . '/' . $as['id']) ?>" class="flex items-center gap-2 min-w-0 flex-1">
+                                    <?php if ($as['main_image_id']): ?>
+                                        <img src="<?= url('/media/asset/' . $as['id'] . '/' . $as['main_image_id']) ?>" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0">
+                                    <?php else: ?>
+                                        <span class="w-10 h-10 rounded-lg bg-white/5 shrink-0"></span>
+                                    <?php endif; ?>
+                                    <span class="min-w-0">
+                                        <span class="block text-sm text-white truncate"><?= e($as['name']) ?></span>
+                                        <span class="block text-[10px] <?= $as['is_locked'] ? 'text-emerald-400' : 'text-amber-400' ?>"><?= $as['is_locked'] ? '🔒 terkunci' : 'belum dikunci' ?></span>
+                                    </span>
+                                </a>
+                                <?php if (!$archived): ?>
+                                <form method="post" action="<?= url('/projects/' . $p['uuid'] . '/assets/' . $as['id'] . '/detach') ?>" data-confirm="Lepas <?= e($as['name']) ?> dari proyek ini? Aset tetap ada di perpustakaan.">
+                                    <?= csrf_field() ?><button class="text-slate-600 hover:text-rose-400 text-xs px-1" title="Lepas dari proyek">✕</button>
+                                </form>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+            <?php if (!$archived): ?>
+                <div class="flex flex-wrap gap-2 text-xs mt-2">
+                    <a class="text-accent-400" href="<?= url('/characters/create?project=' . $p['id']) ?>">+ Karakter</a>
+                    <a class="text-accent-400" href="<?= url('/locations/create?project=' . $p['id']) ?>">+ Lokasi</a>
+                    <a class="text-accent-400" href="<?= url('/props/create?project=' . $p['id']) ?>">+ Properti</a>
+                </div>
+            <?php endif; ?>
+        </section>
+
         <section class="card p-5">
             <h3 class="section-title mb-3">Sinopsis</h3>
             <?php if ($p['synopsis']): ?>

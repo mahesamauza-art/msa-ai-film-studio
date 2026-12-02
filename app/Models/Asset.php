@@ -1,0 +1,210 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\Storage;
+
+/**
+ * Aset permanen lintas proyek: karakter, lokasi, properti.
+ * LOCK: aset terkunci tidak bisa diubah (isi, foto utama, galeri) sampai Owner membuka kunci.
+ * Setiap perubahan menyimpan snapshot di asset_revisions.
+ */
+final class Asset
+{
+    /** Definisi per jenis: slug URL, label, field tetap [key => [label, placeholder, textarea?]] */
+    public const TYPES = [
+        'character' => [
+            'slug' => 'characters', 'label' => 'Karakter', 'studio' => 'Character Studio',
+            'fields' => [
+                'role' => ['Peran', 'mis. nenek, tokoh utama', false],
+                'visual_age' => ['Usia visual', 'mis. ±65 tahun', false],
+                'relative_height' => ['Tinggi relatif', 'mis. lebih tinggi dari Cucung sekitar satu kepala', false],
+                'body_shape' => ['Bentuk tubuh', 'mis. kurus, sedikit bungkuk', false],
+                'face' => ['Wajah', 'bentuk wajah, kulit, mata, kerutan, ciri khas', true],
+                'hair' => ['Rambut', 'warna, panjang, gaya', true],
+                'outfit' => ['Pakaian', 'pakaian tetap: jenis, warna, motif', true],
+                'accessories' => ['Aksesori / ciri khas', 'mis. kacamata, gelang, tahi lalat', false],
+                'personality' => ['Sifat & gestur', 'mis. lembut, sering tersenyum, tangan gemetar', true],
+                'voice_notes' => ['Catatan suara', 'untuk Voice Studio (PHASE 5): mis. suara tua, pelan, logat Musi', false],
+            ],
+        ],
+        'location' => [
+            'slug' => 'locations', 'label' => 'Lokasi', 'studio' => 'Location Studio',
+            'fields' => [
+                'setting' => ['Jenis', 'eksterior / interior / keduanya', false],
+                'exterior' => ['Tampak luar', 'bentuk bangunan, warna, atap, teras, lingkungan', true],
+                'interior' => ['Interior', 'tata ruang, dinding, lantai, jendela', true],
+                'fixed_items' => ['Perabot tetap', 'benda yang selalu ada & posisinya, mis. bangku panjang kiri, kursi kanan', true],
+                'lighting' => ['Pencahayaan', 'mis. lampu minyak kuning hangat, cahaya bulan', false],
+                'time_of_day' => ['Waktu', 'mis. malam hari', false],
+                'camera' => ['Aturan kamera', 'mis. wide frontal, rakit utuh terlihat', false],
+            ],
+        ],
+        'prop' => [
+            'slug' => 'props', 'label' => 'Properti', 'studio' => 'Prop Library',
+            'fields' => [
+                'category' => ['Kategori', 'mis. perabot, peralatan dapur, elektronik', false],
+                'material_color' => ['Bahan & warna', 'mis. kayu cokelat tua, cat mengelupas', false],
+                'size' => ['Ukuran', 'mis. panjang ±2 meter, muat 3 orang', false],
+                'details' => ['Detail khas', 'ciri yang harus selalu sama', true],
+                'placement' => ['Posisi biasanya', 'mis. di teras sisi kiri', false],
+            ],
+        ],
+    ];
+
+    public const IMAGE_KINDS = ['main' => 'Utama', 'expression' => 'Ekspresi', 'angle' => 'Sudut lain', 'reference' => 'Referensi'];
+
+    public static function typeBySlug(string $slug): ?string
+    {
+        foreach (self::TYPES as $t => $c) {
+            if ($c['slug'] === $slug) {
+                return $t;
+            }
+        }
+        return null;
+    }
+
+    public static function find(int $id): ?array
+    {
+        $a = Database::one('SELECT * FROM assets WHERE id = ?', [$id]);
+        return $a ? self::hydrate($a) : null;
+    }
+
+    public static function hydrate(array $a): array
+    {
+        $a['attr'] = json_decode((string) $a['attributes'], true) ?: [];
+        return $a;
+    }
+
+    public static function list(string $type, string $q = '', bool $archived = false): array
+    {
+        $sql = 'SELECT a.*, i.id AS img_id FROM assets a LEFT JOIN asset_images i ON i.id = a.main_image_id WHERE a.type = ? AND a.archived_at IS ' . ($archived ? 'NOT NULL' : 'NULL');
+        $params = [$type];
+        if ($q !== '') {
+            $sql .= ' AND (a.name LIKE ? OR a.summary LIKE ?)';
+            $params[] = "%$q%";
+            $params[] = "%$q%";
+        }
+        $sql .= ' ORDER BY a.is_locked DESC, a.name';
+        return array_map([self::class, 'hydrate'], Database::all($sql, $params));
+    }
+
+    public static function findByName(string $type, string $name): ?array
+    {
+        $a = Database::one('SELECT * FROM assets WHERE type = ? AND LOWER(name) = LOWER(?) AND archived_at IS NULL LIMIT 1', [$type, trim($name)]);
+        return $a ? self::hydrate($a) : null;
+    }
+
+    /** @return array{0:array,1:array} [data, errors] */
+    public static function validate(string $type, array $in): array
+    {
+        $err = [];
+        $name = mb_substr(trim((string) ($in['name'] ?? '')), 0, 120);
+        if ($name === '') {
+            $err['name'] = 'Nama wajib diisi.';
+        }
+        $attr = [];
+        foreach (self::TYPES[$type]['fields'] as $k => [$label, , $long]) {
+            $v = trim((string) ($in[$k] ?? ''));
+            if ($v !== '') {
+                $attr[$k] = mb_substr($v, 0, $long ? 2000 : 300);
+            }
+        }
+        return [[
+            'name' => $name,
+            'summary' => mb_substr(trim((string) ($in['summary'] ?? '')), 0, 300) ?: null,
+            'attributes' => json_encode($attr, JSON_UNESCAPED_UNICODE),
+        ], $err];
+    }
+
+    public static function create(string $type, array $data, string $source = 'manual'): int
+    {
+        $id = Database::insert('assets', $data + ['type' => $type, 'source' => $source, 'created_by' => Auth::id()]);
+        self::ensureDir($type, $id);
+        return $id;
+    }
+
+    public static function snapshot(array $a, string $reason): void
+    {
+        $keep = array_intersect_key($a, array_flip(['name', 'summary', 'attributes', 'main_image_id', 'is_locked']));
+        Database::insert('asset_revisions', [
+            'asset_id' => $a['id'],
+            'snapshot' => json_encode($keep, JSON_UNESCAPED_UNICODE),
+            'reason' => mb_substr($reason, 0, 255),
+            'created_by' => Auth::id(),
+        ]);
+    }
+
+    public static function dir(string $type, int $id): string
+    {
+        return Storage::root() . '/library/' . self::TYPES[$type]['slug'] . '/' . $id;
+    }
+
+    public static function ensureDir(string $type, int $id): void
+    {
+        $d = self::dir($type, $id);
+        if (!is_dir($d)) {
+            mkdir($d, 0775, true);
+        }
+    }
+
+    public static function images(int $id): array
+    {
+        return Database::all("SELECT * FROM asset_images WHERE asset_id = ? AND archived_at IS NULL ORDER BY (kind = 'main') DESC, id DESC", [$id]);
+    }
+
+    public static function imagePath(array $asset, array $img): ?string
+    {
+        $base = realpath(self::dir($asset['type'], (int) $asset['id']));
+        if ($base === false) {
+            return null;
+        }
+        $full = realpath($base . '/' . basename((string) $img['path']));
+        return ($full && str_starts_with($full, $base . DIRECTORY_SEPARATOR) && is_file($full)) ? $full : null;
+    }
+
+    public static function projects(int $id): array
+    {
+        return Database::all('SELECT p.id, p.uuid, p.title FROM project_assets pa JOIN projects p ON p.id = pa.project_id WHERE pa.asset_id = ? ORDER BY p.title', [$id]);
+    }
+
+    public static function forProject(int $projectId): array
+    {
+        $rows = Database::all(
+            'SELECT a.* FROM project_assets pa JOIN assets a ON a.id = pa.asset_id WHERE pa.project_id = ? AND a.archived_at IS NULL ORDER BY a.type, a.name',
+            [$projectId]
+        );
+        $out = ['character' => [], 'location' => [], 'prop' => []];
+        foreach ($rows as $r) {
+            $out[$r['type']][] = self::hydrate($r);
+        }
+        return $out;
+    }
+
+    public static function attach(int $projectId, int $assetId): void
+    {
+        Database::query('INSERT IGNORE INTO project_assets (project_id, asset_id) VALUES (?, ?)', [$projectId, $assetId]);
+    }
+
+    /**
+     * Blok deskripsi tetap untuk disuntikkan ke prompt gambar/video (PHASE 4/6).
+     * Ditulis apa adanya dari data aset — tidak pernah diringkas atau diubah AI.
+     */
+    public static function promptBlock(array $a): string
+    {
+        $cfg = self::TYPES[$a['type']];
+        $parts = [];
+        foreach ($cfg['fields'] as $k => [$label]) {
+            if ($k === 'voice_notes' || empty($a['attr'][$k])) {
+                continue;
+            }
+            $parts[] = mb_strtolower($label) . ': ' . preg_replace('/\s+/u', ' ', $a['attr'][$k]);
+        }
+        $head = mb_strtoupper($a['name']) . ' (' . mb_strtolower($cfg['label']) . ($a['is_locked'] ? ' tetap — jangan diubah' : '') . ')';
+        $body = ($a['summary'] ? preg_replace('/\s+/u', ' ', $a['summary']) . '. ' : '') . implode('; ', $parts);
+        return $head . ': ' . rtrim($body, '; ') . '.';
+    }
+}

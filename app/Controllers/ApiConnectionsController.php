@@ -29,6 +29,7 @@ final class ApiConnectionsController
             'gemini' => [
                 'configured' => Gemini::configured(),
                 'model' => Gemini::textModel(),
+                'fallback' => Gemini::fallbackModel(),
                 'models' => Gemini::cachedModels(),
                 'usage' => $usage,
                 'recent' => Database::all("SELECT * FROM ai_requests WHERE provider = 'gemini' ORDER BY id DESC LIMIT 8"),
@@ -86,6 +87,7 @@ final class ApiConnectionsController
 
     public function saveGeminiModel(): void
     {
+        $which = Http::input('which') === 'fallback' ? 'gemini_model_fallback' : 'gemini_model_text';
         $m = Http::input('model');
         if ($m !== '' && !preg_match('/^[A-Za-z0-9.\-_]{1,80}$/', $m)) {
             Flash::set('error', 'Nama model tidak valid.');
@@ -96,9 +98,11 @@ final class ApiConnectionsController
             Flash::set('error', 'Model tidak ada di daftar akun Anda. Tekan "Tes koneksi" untuk memuat ulang daftar.');
             Http::redirect('/api-connections');
         }
-        Setting::set('gemini_model_text', $m);
-        Audit::log('settings_updated', 'settings', null, ['gemini_model_text' => $m]);
-        Flash::set('success', 'Model Gemini untuk naskah: ' . ($m ?: Gemini::textModel() . ' (bawaan)'));
+        Setting::set($which, $m);
+        Audit::log('settings_updated', 'settings', null, [$which => $m]);
+        Flash::set('success', $which === 'gemini_model_fallback'
+            ? 'Model cadangan: ' . ($m ?: 'tidak ada')
+            : 'Model Gemini utama: ' . ($m ?: Gemini::textModel() . ' (bawaan)'));
         Http::redirect('/api-connections');
     }
 }

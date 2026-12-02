@@ -4,6 +4,7 @@ $u = $g['usage'];
 $purposeLabel = [
     'script_idea' => 'Ide cerita', 'script_outline' => 'Outline', 'script_full' => 'Naskah',
     'script_revise_outline' => 'Revisi outline', 'script_revise_script' => 'Revisi naskah', 'list_models' => 'Tes koneksi',
+    'asset_import' => 'Impor aset dari outline', 'asset_describe' => 'Baca foto aset',
 ];
 ?>
 <div class="max-w-4xl space-y-6">
@@ -48,8 +49,22 @@ $purposeLabel = [
                     <?php endif; ?>
                     <button class="btn btn-primary text-sm justify-center">Simpan model</button>
                 </div>
-                <p class="text-[11px] text-slate-500">Aktif sekarang: <b class="text-slate-300"><?= e($g['model']) ?></b>. Model "flash" lebih cepat & hemat; "pro" lebih kuat tetapi lebih lambat dan kuotanya lebih kecil.</p>
+                <p class="text-[11px] text-slate-500">Aktif sekarang: <b class="text-slate-300"><?= e($g['model']) ?></b>. Model "flash" lebih cepat & hemat; "pro" lebih kuat tetapi lebih lambat dan kuotanya lebih kecil. Model ini juga dipakai untuk membaca foto referensi.</p>
             </form>
+
+            <?php if ($g['models']): ?>
+            <form method="post" action="<?= url('/api-connections/gemini/model') ?>" class="space-y-2">
+                <?= csrf_field() ?><input type="hidden" name="which" value="fallback">
+                <label class="label" for="fallback">Model cadangan <span class="text-slate-500 font-normal">(dipakai otomatis jika model utama penuh/limit)</span></label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select class="input" id="fallback" name="model">
+                        <option value="">— Tidak ada —</option>
+                        <?php foreach ($g['models'] as $m): ?><option value="<?= e($m) ?>" <?= $m === $g['fallback'] ? 'selected' : '' ?>><?= e($m) ?></option><?php endforeach; ?>
+                    </select>
+                    <button class="btn btn-secondary text-sm justify-center">Simpan cadangan</button>
+                </div>
+            </form>
+            <?php endif; ?>
 
             <?php if ($g['recent']): ?>
                 <div class="overflow-x-auto -mx-2">

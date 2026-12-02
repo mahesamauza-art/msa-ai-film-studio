@@ -6,3 +6,4 @@ storage/tmp/*
 storage/sessions/*
 !storage/*/.gitkeep
 node_modules/
+storage/library/*

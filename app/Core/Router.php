@@ -20,7 +20,8 @@ final class Router
     private function add(string $method, string $path, array $handler, array $opts): void
     {
         // {param} → grup bernama; hanya karakter aman yang diterima
-        $regex = preg_replace('#\{([a-z_]+)\}#', '(?P<$1>[A-Za-z0-9_\-\.]+)', $path);
+        // {param} atau {param:pola}; default hanya karakter aman
+        $regex = preg_replace_callback('#\{([a-z_]+)(?::([^}]+))?\}#', fn($m) => '(?P<' . $m[1] . '>' . ($m[2] ?? '[A-Za-z0-9_\-\.]+') . ')', $path);
         $this->routes[] = [
             'method' => $method,
             'regex' => '#^' . $regex . '$#',

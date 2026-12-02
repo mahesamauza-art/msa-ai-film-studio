@@ -28,6 +28,11 @@ final class Gemini
         return Setting::get('gemini_model_text') ?: (Env::get('GEMINI_MODEL_TEXT') ?: self::DEFAULT_MODEL);
     }
 
+    public static function fallbackModel(): string
+    {
+        return Setting::get('gemini_model_fallback');
+    }
+
     private static function base(): string
     {
         // GEMINI_BASE_URL hanya untuk pengujian lokal; default = endpoint resmi Google
@@ -56,9 +61,14 @@ final class Gemini
                 $gen['responseSchema'] = $opt['schema'];
             }
         }
+        $parts = [];
+        foreach ($opt['images'] ?? [] as [$mime, $path]) {
+            $parts[] = ['inline_data' => ['mime_type' => $mime, 'data' => base64_encode((string) file_get_contents($path))]];
+        }
+        $parts[] = ['text' => $prompt];
         $body = [
             'systemInstruction' => ['parts' => [['text' => $system]]],
-            'contents' => [['role' => 'user', 'parts' => [['text' => $prompt]]]],
+            'contents' => [['role' => 'user', 'parts' => $parts]],
             'generationConfig' => $gen,
         ];
 
@@ -72,6 +82,14 @@ final class Gemini
                 sleep($code === 429 ? 4 : 2);
             }
         } while ($retry);
+        // Model utama penuh/limit → coba model cadangan sekali (jika diatur Owner)
+        $fallback = self::fallbackModel();
+        if (in_array($code, [429, 503], true) && $fallback !== '' && $fallback !== $model) {
+            self::log($opt['project_id'] ?? null, $model, $opt['purpose'] ?? 'generate', 'error', $code, null, null,
+                (int) ((microtime(true) - $started) * 1000), self::errorMessage($code, $resp, $curlErr, $model) . ' → beralih ke model cadangan');
+            $model = $fallback;
+            [$code, $resp, $curlErr] = self::post("/models/" . rawurlencode($model) . ":generateContent", $body);
+        }
         $ms = (int) ((microtime(true) - $started) * 1000);
 
         $purpose = $opt['purpose'] ?? 'generate';
@@ -222,9 +240,10 @@ final class Gemini
             $code === 400 && stripos($apiMsg, 'location') !== false => 'Gemini API tidak tersedia untuk lokasi server ini.',
             $code === 400 => 'Permintaan ditolak Gemini: ' . mb_substr($apiMsg, 0, 200),
             $code === 401, $code === 403 => 'Akses ditolak Gemini (403). Pastikan API key aktif dan Generative Language API diizinkan.',
-            $code === 404 => "Model \"$model\" tidak ditemukan. Pilih model lain di menu API Connections.",
-            $code === 429 => 'Kuota/limit Gemini tercapai (429). Tunggu beberapa menit atau cek kuota di Google AI Studio.',
-            $code >= 500 => 'Server Gemini sedang sibuk/bermasalah. Coba lagi beberapa saat lagi.',
+            $code === 404 => "Model \"$model\" tidak tersedia untuk akun Anda." . (preg_match('#models/([A-Za-z0-9.\-_]+)#', $apiMsg, $mm) && $mm[1] !== $model ? " Google menyarankan model \"{$mm[1]}\"." : '') . ' Ganti di menu API Connections.',
+            $code === 429 => "Kuota/limit Gemini tercapai untuk model \"$model\" (429). Tunggu beberapa menit, cek kuota di Google AI Studio, atau atur model cadangan di API Connections.",
+            $code === 503 => "Model \"$model\" sedang sangat ramai di server Google (503). Coba lagi sebentar lagi, atau atur model cadangan di API Connections.",
+            $code >= 500 => 'Server Gemini sedang bermasalah. Coba lagi beberapa saat lagi.',
             default => "Gemini mengembalikan kesalahan (HTTP $code).",
         };
     }
