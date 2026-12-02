@@ -306,16 +306,19 @@ if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]]; then
 else
   MYIP="$(curl -4 -fsS --max-time 8 https://api.ipify.org || true)"
   DNSIP="$(getent ahostsv4 "$DOMAIN" | awk 'NR==1{print $1}' || true)"
-  if [[ -n "$MYIP" && "$MYIP" == "$DNSIP" ]]; then
-    info "DNS $DOMAIN → $DNSIP cocok. Memasang SSL..."
+  # VPS ber-IP bersama (NAT, mis. Hosting Murah): IP keluar bisa berbeda dari IP publik
+  # domain, jadi selama DNS terisi certbot tetap dicoba (gagal = tidak ada yang berubah).
+  if [[ -n "$DNSIP" ]]; then
+    if [[ "$MYIP" == "$DNSIP" ]]; then info "DNS $DOMAIN → $DNSIP cocok. Memasang SSL..."
+    else info "DNS $DOMAIN → $DNSIP (IP keluar VPS: ${MYIP:-?}). Mencoba memasang SSL..."; fi
     MAILARG=(--register-unsafely-without-email); [[ -n "$EMAIL" ]] && MAILARG=(-m "$EMAIL")
     if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos "${MAILARG[@]}" --redirect; then
       SSL_STATUS="aktif"; ok "HTTPS aktif."
     else
-      warn "SSL gagal dipasang. Situs tetap jalan lewat http. Jalankan ulang skrip ini nanti."
+      warn "SSL gagal dipasang. Pastikan domain sudah ditambahkan di panel provider & DNS sudah aktif, lalu jalankan ulang skrip ini. Situs tetap jalan lewat http."
     fi
   else
-    warn "DNS $DOMAIN belum mengarah ke VPS ini (DNS: ${DNSIP:-kosong}, VPS: ${MYIP:-?})."
+    warn "DNS $DOMAIN belum terisi."
     warn "Buat A record $DOMAIN → ${MYIP:-IP_VPS} di pengelola domain, tunggu beberapa menit, lalu jalankan ulang skrip ini."
   fi
 fi
