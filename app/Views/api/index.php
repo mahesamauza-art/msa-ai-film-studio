@@ -161,7 +161,7 @@ $purposeLabel = [
                             <td class="whitespace-nowrap"><?= e(time_ago($j['created_at'])) ?></td>
                             <td><?= $j['scene_number'] !== null ? (int) $j['scene_number'] : '—' ?></td>
                             <td><?= $j['kind'] === 'video' ? 'Video' : 'Gambar' ?></td>
-                            <td><?= e(['imported' => 'Selesai', 'failed' => 'Gagal', 'done' => 'Mengunduh', 'processing' => 'Diproses', 'pending' => 'Antre'][$j['status']] ?? $j['status']) ?></td>
+                            <td><?= e(['imported' => 'Selesai', 'failed' => 'Gagal', 'done' => 'Mengunduh', 'processing' => 'Diproses', 'pending' => 'Antre'][$j['status']] ?? $j['status']) ?><?php if ($j['error']): ?><div class="text-[10px] text-rose-300 max-w-[14rem] break-words"><?= e(mb_substr($j['error'], 0, 160)) ?></div><?php endif; ?></td>
                             <td><?= $j['credits_used'] !== null ? $rp($j['credits_used']) : '±' . $rp($j['estimated_idr']) ?></td>
                         </tr>
                     <?php endforeach; ?>
