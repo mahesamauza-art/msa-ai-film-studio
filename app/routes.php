@@ -120,6 +120,8 @@ $r->get('/projects/{uuid}/sound', [SoundController::class, 'show']);
 $r->post('/projects/{uuid}/sound/music', [SoundController::class, 'uploadMusic']);
 $r->post('/projects/{uuid}/sound/sfx/{scene:\d+}', [SoundController::class, 'uploadSfx']);
 $r->post('/projects/{uuid}/sound/volumes', [SoundController::class, 'volumes']);
+$r->post('/projects/{uuid}/sound/sfx-auto/{scene:\d+}', [SoundController::class, 'generateSfx']);
+$r->post('/projects/{uuid}/sound/sfx-all', [SoundController::class, 'generateAllSfx']);
 $r->post('/projects/{uuid}/sound/{id:\d+}/remove', [SoundController::class, 'remove']);
 $r->get('/media/track/{id:\d+}', [SoundController::class, 'media']);
 

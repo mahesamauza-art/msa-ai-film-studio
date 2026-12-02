@@ -123,6 +123,25 @@ final class AudioLibrary
         return Database::one("SELECT * FROM audio_tracks WHERE scene_id = ? AND kind = 'sfx' AND archived_at IS NULL ORDER BY id DESC LIMIT 1", [$sceneId]);
     }
 
+    /** Deskripsi SFX adegan (bisa diubah Owner); bawaan dari kolom SUARA naskah. */
+    public static function sfxPrompt(array $scene): string
+    {
+        $saved = Setting::get('sfx_prompt_' . (int) $scene['id']);
+        if ($saved !== '') {
+            return $saved;
+        }
+        $src = trim((string) ($scene['sound'] ?: ''));
+        if ($src === '') {
+            $src = 'suasana ' . mb_strtolower((string) ($scene['heading'] ?: 'malam yang tenang'));
+        }
+        return 'Ambient sound effect only, no music, no human voice, no speech. ' . $src;
+    }
+
+    public static function setSfxPrompt(int $sceneId, string $text): void
+    {
+        Setting::set('sfx_prompt_' . $sceneId, mb_substr(trim($text), 0, 600));
+    }
+
     public static function addTrack(array $project, ?int $sceneId, string $kind, string $absPath, string $label, int $volume): int
     {
         $rel = substr($absPath, strlen(Storage::projectDir($project['uuid'])) + 1);

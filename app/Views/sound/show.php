@@ -49,6 +49,30 @@
     </form>
 
     <section class="card p-5 sm:p-6 space-y-3">
+        <h2 class="text-lg font-semibold text-white">✨ Efek suara otomatis (ElevenLabs)</h2>
+        <?php if (!$elevenlabs): ?>
+            <p class="text-sm text-amber-200">ElevenLabs belum diisi (<code>php bin/set-key.php elevenlabs</code>). Sementara bisa unggah SFX manual di bawah.</p>
+        <?php else: ?>
+            <p class="text-xs text-slate-400">Deskripsi diambil dari baris SUARA di naskah — boleh diubah per adegan. Panjang SFX = durasi adegan. Memakai kredit ElevenLabs<?= $quota && $quota['limit'] ? ' (sisa ' . number_format($quota['limit'] - $quota['used'], 0, ',', '.') . ')' : '' ?>; biaya asli dicatat di label SFX.</p>
+            <?php $need = count(array_filter($scenes, fn($s) => !$s['sfx'])); if ($need): ?>
+                <form method="post" action="<?= url($base . '/sound/sfx-all') ?>" class="rounded-xl bg-ink-850 p-3 space-y-2" data-loading="Membuat efek suara… (bisa 1–3 menit)">
+                    <?= csrf_field() ?>
+                    <label class="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" name="agree" value="1" required class="mt-0.5"><span>Buat SFX otomatis untuk <b><?= $need ?></b> adegan yang belum punya, memakai kredit ElevenLabs.</span></label>
+                    <button class="btn btn-primary text-sm">✨ Buat SFX semua adegan</button>
+                </form>
+            <?php endif; ?>
+            <?php foreach ($scenes as $s): ?>
+                <form method="post" action="<?= url($base . '/sound/sfx-auto/' . $s['id']) ?>" class="rounded-xl bg-ink-850 p-3 space-y-2" id="g<?= (int) $s['id'] ?>" data-loading="Membuat efek suara…">
+                    <?= csrf_field() ?>
+                    <div class="text-sm text-white">Adegan <?= (int) $s['scene_number'] ?> <span class="text-slate-500">· <?= (int) $s['duration_sec'] ?> dtk<?= $s['sfx'] ? ' · sudah ada SFX' : '' ?></span></div>
+                    <textarea class="input text-xs" name="prompt" rows="2"><?= e($s['sfx_prompt']) ?></textarea>
+                    <button class="btn btn-secondary text-xs">✨ <?= $s['sfx'] ? 'Buat ulang' : 'Buat' ?> SFX otomatis</button>
+                </form>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </section>
+
+    <section class="card p-5 sm:p-6 space-y-3">
         <h2 class="text-lg font-semibold text-white">🔔 Unggah efek suara (SFX) per adegan</h2>
         <p class="text-[11px] text-slate-500">Mis. suara jangkrik, air sungai, senter diketuk. Diputar dari awal adegan. Maks <?= (int) $maxMb ?> MB.</p>
         <?php foreach ($scenes as $s): ?>

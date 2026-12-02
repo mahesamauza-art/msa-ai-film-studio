@@ -74,8 +74,27 @@ final class ElevenLabs
         return $body;
     }
 
+    /**
+     * Efek suara dari teks (resmi: /v1/sound-generation). @return array{0:string,1:?int} [mp3, biaya karakter]
+     */
+    public static function soundEffect(string $text, float $seconds, bool $loop = true): array
+    {
+        $seconds = max(0.5, min(30.0, $seconds));
+        $cost = null;
+        [$code, $body] = self::request('POST', '/sound-generation?output_format=mp3_44100_128', [
+            'text' => mb_substr($text, 0, 900),
+            'duration_seconds' => $seconds,
+            'prompt_influence' => 0.5,
+            'loop' => $loop,
+        ], 120, $cost);
+        if ($code !== 200 || strlen($body) < 500) {
+            throw new \RuntimeException(self::error($code, $body));
+        }
+        return [$body, $cost];
+    }
+
     /** @return array{0:int,1:string} */
-    private static function request(string $method, string $path, ?array $json = null, int $timeout = 30): array
+    private static function request(string $method, string $path, ?array $json = null, int $timeout = 30, ?int &$charCost = null): array
     {
         if (!self::configured()) {
             throw new \RuntimeException('ElevenLabs API key belum diisi. Jalankan: php bin/set-key.php elevenlabs');
@@ -88,6 +107,12 @@ final class ElevenLabs
             $opt[CURLOPT_POSTFIELDS] = json_encode($json, JSON_UNESCAPED_UNICODE);
         }
         $opt[CURLOPT_HTTPHEADER] = $headers;
+        $opt[CURLOPT_HEADERFUNCTION] = function ($c, $line) use (&$charCost) {
+            if (stripos($line, 'character-cost:') === 0) {
+                $charCost = (int) trim(substr($line, 15));
+            }
+            return strlen($line);
+        };
         curl_setopt_array($ch, $opt);
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
