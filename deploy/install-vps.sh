@@ -111,8 +111,8 @@ PKGS=(php$PHPV-fpm php$PHPV-cli php$PHPV-mysql php$PHPV-curl php$PHPV-mbstring p
 command -v ffmpeg >/dev/null 2>&1 || PKGS+=(ffmpeg)
 
 info "Memasang paket: ${PKGS[*]}"
-apt-get update -q
-apt-get install -y -q --no-install-recommends "${PKGS[@]}"
+apt-get -o DPkg::Lock::Timeout=600 update -q
+apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends "${PKGS[@]}"
 ok "Paket terpasang (layanan lain tidak di-restart)."
 
 systemctl is-active --quiet mariadb 2>/dev/null || systemctl is-active --quiet mysql 2>/dev/null || systemctl start mariadb 2>/dev/null || systemctl start mysql
