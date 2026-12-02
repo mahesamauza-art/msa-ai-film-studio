@@ -54,22 +54,40 @@ final class AiProduction
     }
 
     /** Foto utama aset di adegan → URL AIport (diunggah sekali, gratis). */
-    public static function assetRefUrls(array $scene): array
+    public static function assetRefUrls(array $scene, ?array &$legend = null): array
     {
         $urls = [];
-        foreach (Scene::assets($scene) as $list) {
-            foreach ($list as $a) {
+        $legend = [];
+        $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
+        // Karakter dulu, lalu lokasi, lalu properti — urutan sama dengan keterangan di prompt
+        foreach (['character', 'location', 'prop'] as $type) {
+            foreach (Scene::assets($scene)[$type] ?? [] as $a) {
                 if (!$a['main_image_id']) {
                     continue;
                 }
                 $img = Database::one('SELECT * FROM asset_images WHERE id = ?', [$a['main_image_id']]);
                 $path = $img ? Asset::imagePath($a, $img) : null;
-                if ($path) {
+                if ($path && count($urls) < 6) {
                     $urls[] = AIport::uploadImage($path, $img['mime']);
+                    $legend[] = 'Gambar referensi ' . count($urls) . ' = ' . $names[$type] . ' ' . mb_strtoupper($a['name']);
                 }
             }
         }
         return $urls;
+    }
+
+    /** Aturan tambahan agar model tidak menggandakan/menukar tokoh. */
+    public static function castRules(array $scene, array $legend): string
+    {
+        $chars = array_map(fn($a) => mb_strtoupper($a['name']) . ($a['summary'] ? ' (' . rtrim(mb_substr(trim($a['summary']), 0, 80), '. ') . ')' : ''), Scene::assets($scene)['character'] ?? []);
+        $out = [];
+        if ($legend) {
+            $out[] = 'KETERANGAN GAMBAR REFERENSI: ' . implode('; ', $legend) . '. Tiru wajah, rambut, pakaian, dan bentuk persis dari referensinya masing-masing.';
+        }
+        if ($chars) {
+            $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';
+        }
+        return $out ? "\n\n" . implode("\n", $out) : '';
     }
 
     public static function sceneImagePath(array $project, array $scene): ?array
@@ -88,7 +106,9 @@ final class AiProduction
     public static function submitImage(array $project, array $scene, int $estimate): int
     {
         $prompt = $scene['image_prompt'] ?: ScenePrompt::image($project, $scene, Scene::assets($scene));
-        $refs = AIport::IMAGE_MODELS[AIport::imageModel()][1] === 'img2img' ? self::assetRefUrls($scene) : [];
+        $legend = [];
+        $refs = AIport::IMAGE_MODELS[AIport::imageModel()][1] === 'img2img' ? self::assetRefUrls($scene, $legend) : [];
+        $prompt .= self::castRules($scene, $legend);
         [$jobId, $model] = AIport::submitImage($prompt, $refs, $project['aspect_ratio']);
         return self::record($project, $scene, 'image', $model, $jobId, $estimate, ['refs' => count($refs), 'resolution' => AIport::imageResolution()]);
     }
@@ -100,9 +120,16 @@ final class AiProduction
             throw new AIportException('Adegan ini belum punya gambar referensi. Buat/unggah gambar dulu.');
         }
         $sceneUrl = AIport::uploadImage($img[0], $img[1]);
-        $extra = AIport::videoModel() === 'minimax-h3-multimodal' ? self::assetRefUrls($scene) : [];
+        $legend = [];
+        $extra = AIport::videoModel() === 'minimax-h3-multimodal' ? self::assetRefUrls($scene, $legend) : [];
         $seconds = AIport::videoSeconds((int) $scene['duration_sec']);
         $prompt = $scene['video_prompt'] ?: ScenePrompt::video($project, $scene, Scene::assets($scene));
+        if ($extra) {
+            // Gambar adegan = referensi 1, foto aset mulai referensi 2
+            $legend = array_map(fn($l) => preg_replace_callback('/^Gambar referensi (\d+)/', fn($m) => 'Gambar referensi ' . ((int) $m[1] + 1), $l), $legend);
+            array_unshift($legend, 'Gambar referensi 1 = gambar adegan (komposisi & frame awal)');
+        }
+        $prompt .= self::castRules($scene, $legend);
         $jobId = AIport::submitVideo($prompt, $sceneUrl, $extra, $seconds, $project['aspect_ratio']);
         $id = self::record($project, $scene, 'video', AIport::videoModel(), $jobId, $estimate, ['seconds' => $seconds, 'resolution' => AIport::videoResolution()]);
         if ($scene['status'] === 'approved') {
