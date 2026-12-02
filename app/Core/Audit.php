@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+final class Audit
+{
+    public static function log(string $action, ?string $entityType = null, ?int $entityId = null, array $details = []): void
+    {
+        try {
+            Database::insert('audit_logs', [
+                'user_id' => $_SESSION['user_id'] ?? null,
+                'action' => $action,
+                'entity_type' => $entityType,
+                'entity_id' => $entityId,
+                'details' => $details ? json_encode($details, JSON_UNESCAPED_UNICODE) : null,
+                'ip_address' => Http::ip(),
+                'user_agent' => substr($_SERVER['HTTP_USER_AGENT'] ?? 'cli', 0, 255),
+            ]);
+        } catch (\Throwable $e) {
+            Logger::error('Audit gagal: ' . $e->getMessage());
+        }
+    }
+
+    public static function label(string $action): string
+    {
+        return [
+            'login' => 'Masuk',
+            'logout' => 'Keluar',
+            'login_failed' => 'Login gagal',
+            'login_blocked' => 'Login diblokir',
+            'project_created' => 'Proyek dibuat',
+            'project_updated' => 'Proyek diperbarui',
+            'project_archived' => 'Proyek diarsipkan',
+            'project_restored' => 'Proyek dipulihkan',
+            'project_cover_uploaded' => 'Cover diunggah',
+            'password_changed' => 'Password diganti',
+            'settings_updated' => 'Pengaturan diubah',
+            'backup_created' => 'Backup dibuat',
+            'backup_downloaded' => 'Backup diunduh',
+            'admin_created' => 'Admin dibuat',
+            'install_code_failed' => 'Kode setup salah',
+        ][$action] ?? $action;
+    }
+}

@@ -1,0 +1,11 @@
+# Dipakai jika seluruh folder aplikasi diunggah ke public_html (DirectAdmin)
+# dan document root tidak bisa diarahkan ke folder public/.
+Options -Indexes
+RewriteEngine On
+
+# Tolak akses ke file sensitif
+RewriteRule ^(\.env|\.git|app/|bin/|database/|storage/|resources/|.*\.md$|.*\.bat$) - [F,L]
+
+# Teruskan semua permintaan ke folder public/
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^(.*)$ public/$1 [L]

@@ -1,0 +1,8 @@
+.env
+storage/projects/*
+storage/backups/*
+storage/logs/*
+storage/tmp/*
+storage/sessions/*
+!storage/*/.gitkeep
+node_modules/

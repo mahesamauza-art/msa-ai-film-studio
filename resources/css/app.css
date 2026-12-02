@@ -1,0 +1,96 @@
+/* Sumber Tailwind CSS v4. Hasil kompilasi: public/assets/css/app.css
+   Kompilasi ulang (opsional, hanya jika mengubah tampilan):
+   npx @tailwindcss/cli -i resources/css/app.css -o public/assets/css/app.css --minify */
+@import "tailwindcss";
+@source "../../app/Views";
+@source "../../app/Core/Catalog.php";
+@source "../../public/assets/js";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --color-ink-950: #060b18;
+  --color-ink-900: #0b1426;
+  --color-ink-850: #0f1a30;
+  --color-ink-800: #14213d;
+  --color-ink-700: #1c2d52;
+  --color-accent-100: #dbeafe;
+  --color-accent-300: #93c5fd;
+  --color-accent-400: #60a5fa;
+  --color-accent-500: #3b82f6;
+  --color-accent-600: #2563eb;
+  --color-accent-900: #1e3a8a;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  ::selection { background: rgb(59 130 246 / 0.4); }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-white/[0.06] bg-ink-900/80; }
+  .card-hover { @apply transition duration-300 hover:border-accent-500/40 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-accent-900/20; }
+  .section-title { @apply text-sm font-semibold uppercase tracking-wider text-slate-300; }
+
+  .btn { @apply inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:cursor-not-allowed; }
+  .btn-primary { @apply bg-accent-600 text-white hover:bg-accent-500 shadow-lg shadow-accent-900/40; }
+  .btn-secondary { @apply bg-white/[0.06] text-slate-100 hover:bg-white/10 border border-white/10; }
+  .btn-ghost { @apply text-slate-300 hover:text-white hover:bg-white/5; }
+
+  .label { @apply block text-sm font-medium text-slate-300 mb-1.5; }
+  .input { @apply w-full rounded-xl border border-white/10 bg-ink-850 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 transition focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/30; }
+  .file-input { @apply block w-full text-sm text-slate-400 file:mr-3 file:rounded-lg file:border-0 file:bg-accent-600 file:px-3 file:py-2 file:text-sm file:text-white hover:file:bg-accent-500; }
+
+  .choice { @apply block cursor-pointer; }
+  .choice-box { @apply block rounded-xl border border-white/10 bg-ink-850 px-3 py-3 text-center text-sm text-slate-300 transition hover:border-accent-500/50 peer-checked:border-accent-500 peer-checked:bg-accent-500/15 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-accent-400; }
+
+  .nav-link { @apply flex items-center gap-3 rounded-xl px-3 py-2 text-slate-400 transition hover:bg-white/5 hover:text-white; }
+  .nav-link-active { @apply bg-accent-600/15 text-white ring-1 ring-accent-500/30; }
+  .nav-link-active svg { @apply text-accent-400; }
+
+  .tab { @apply rounded-lg px-3 py-1.5 text-sm text-slate-400 hover:bg-white/5 hover:text-white transition; }
+  .tab-active { @apply bg-accent-600 text-white hover:bg-accent-600; }
+
+  .badge { @apply inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium; }
+  .badge-slate { @apply bg-slate-500/15 text-slate-300; }
+  .badge-violet { @apply bg-violet-500/15 text-violet-300; }
+  .badge-sky { @apply bg-sky-500/15 text-sky-300; }
+  .badge-amber { @apply bg-amber-500/15 text-amber-300; }
+  .badge-indigo { @apply bg-indigo-500/15 text-indigo-300; }
+  .badge-emerald { @apply bg-emerald-500/15 text-emerald-300; }
+
+  .progress { @apply h-1.5 w-full overflow-hidden rounded-full bg-white/5; }
+  .progress-bar { @apply h-full w-0 rounded-full bg-gradient-to-r from-accent-600 to-accent-400 transition-[width] duration-700 ease-out; }
+
+  .step { @apply flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition disabled:cursor-not-allowed; }
+  .step-num { @apply grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold; }
+  .step-done { @apply border-emerald-500/20 bg-emerald-500/5 text-slate-300 hover:border-emerald-500/40; }
+  .step-done .step-num { @apply bg-emerald-500/20 text-emerald-300; }
+  .step-current { @apply border-accent-500 bg-accent-500/10 text-white; }
+  .step-current .step-num { @apply bg-accent-500 text-white; }
+  .step-todo { @apply border-white/5 bg-ink-850 text-slate-400 hover:border-white/15; }
+  .step-todo .step-num { @apply bg-white/5 text-slate-500; }
+
+  .table { @apply w-full text-sm; }
+  .table th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-white/5; }
+  .table td { @apply px-4 py-3 border-b border-white/[0.04] text-slate-300; }
+  .table tbody tr { @apply hover:bg-white/[0.02]; }
+}
+
+@layer utilities {
+  .fade-in { animation: fadeIn 0.35s ease-out; }
+  .cinematic-bg {
+    background:
+      radial-gradient(ellipse at top, rgb(37 99 235 / 0.18), transparent 60%),
+      radial-gradient(ellipse at bottom right, rgb(30 58 138 / 0.25), transparent 55%),
+      #060b18;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
