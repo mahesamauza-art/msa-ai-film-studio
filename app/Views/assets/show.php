@@ -116,6 +116,35 @@ $base = "/$slug/{$a['id']}";
                     </form>
 
                     <?php if ($images): ?>
+                    <div class="rounded-xl bg-ink-850 p-3 mt-3 space-y-2" id="kartun">
+                        <div class="text-sm text-slate-200">🎨 Jadikan kartun 2D dari foto asli</div>
+                        <?php foreach ($cartoonJobs as $j): ?>
+                            <div class="flex items-center gap-2 text-xs text-amber-200" data-job-poll="<?= url('/ai/jobs/' . $j['id']) ?>"><span class="spinner !h-3 !w-3 !border-2"></span> Sedang dibuat AIport · <span data-job-status><?= e($j['status']) ?></span> · <?= e(time_ago($j['created_at'])) ?></div>
+                        <?php endforeach; ?>
+                        <form method="post" action="<?= url("$base/cartoon") ?>" class="space-y-2" data-loading="Membuat kartun 2D…">
+                            <?= csrf_field() ?>
+                            <label class="label">Foto sumber</label>
+                            <select class="input" name="image_id">
+                                <?php foreach ($images as $img): ?><option value="<?= (int) $img['id'] ?>"><?= e((Asset::IMAGE_KINDS[$img['kind']] ?? '') . ($img['label'] ? ' · ' . $img['label'] : '') . ' #' . $img['id']) ?></option><?php endforeach; ?>
+                            </select>
+                            <div class="flex flex-wrap gap-3 text-xs text-slate-300">
+                                <label class="flex items-center gap-1"><input type="radio" name="mode" value="sheet" checked> Character sheet (depan/samping/belakang + ekspresi)</label>
+                                <label class="flex items-center gap-1"><input type="radio" name="mode" value="portrait"> Satu gambar badan penuh</label>
+                            </div>
+                            <div class="flex flex-wrap gap-3 text-xs text-slate-300">
+                                <?php if ($aiportReady): ?><label class="flex items-center gap-1"><input type="radio" name="provider" value="aiport" checked> AIport — Rp <?= number_format($aiportPrice, 0, ',', '.') ?></label><?php endif; ?>
+                                <?php if ($geminiImage !== ''): ?><label class="flex items-center gap-1"><input type="radio" name="provider" value="gemini" <?= $aiportReady ? '' : 'checked' ?>> Gemini (<?= e($geminiImage) ?>, tagihan Google)</label><?php endif; ?>
+                            </div>
+                            <?php if ($aiportReady): ?>
+                                <label class="flex items-start gap-2 text-xs text-slate-300"><input type="checkbox" name="agree" value="1" class="mt-0.5"> <span>Jika memilih AIport: saya setuju saldo AIport dipotong sekitar Rp <?= number_format($aiportPrice, 0, ',', '.') ?>.</span></label>
+                            <?php endif; ?>
+                            <button class="btn btn-primary text-sm" <?= ($aiportReady || $geminiImage !== '') ? '' : 'disabled' ?>>🎨 Jadikan kartun 2D</button>
+                        </form>
+                        <p class="text-[11px] text-slate-500">Hasil masuk galeri di atas (foto asli tidak diubah). Pilih yang paling mirip → <b>Jadikan utama</b> → <b>Kunci</b>. Gunakan foto diri sendiri / keluarga yang sudah memberi izin. <?= ($aiportReady || $geminiImage !== '') ? '' : 'Isi AIport key atau pilih model gambar Gemini di API Connections dulu.' ?></p>
+                    </div>
+                    <?php endif; ?>
+
+                    <?php if ($images): ?>
                     <form method="post" action="<?= url("$base/describe") ?>" class="space-y-2 rounded-xl bg-ink-850 p-3 mt-3" data-loading="AI sedang membaca foto…">
                         <?= csrf_field() ?>
                         <div class="text-sm text-slate-200">✨ Isi deskripsi dari foto (Gemini)</div>

@@ -195,6 +195,21 @@ final class AiController
         ]);
     }
 
+    /** Status job tanpa proyek (mis. kartun aset). */
+    public function jobAny(string $id): void
+    {
+        $job = Database::one('SELECT * FROM ai_jobs WHERE id = ?', [(int) $id]);
+        header('Content-Type: application/json');
+        if (!$job) {
+            http_response_code(404);
+            echo json_encode(['error' => 'not_found', 'done' => true, 'status' => 'failed']);
+            return;
+        }
+        session_write_close();
+        $job = AiProduction::refresh($job);
+        echo json_encode(['status' => $job['status'], 'done' => in_array($job['status'], ['imported', 'failed'], true), 'error' => $job['error']]);
+    }
+
     public function video(string $id): void
     {
         $s = Database::one('SELECT s.video_path, p.uuid FROM scenes s JOIN projects p ON p.id = s.project_id WHERE s.id = ?', [(int) $id]);

@@ -63,6 +63,7 @@ final class Audit
             'ai_job_submitted' => 'Pekerjaan AIport dikirim',
             'ai_budget_set' => 'Anggaran AI diatur',
             'render_started' => 'Render film dimulai',
+            'asset_cartoon' => 'Foto dijadikan kartun 2D',
             'export_started' => 'Ekspor dimulai',
             'voice_line' => 'Suara dialog disimpan',
             'audio_track' => 'Musik/SFX ditambahkan',

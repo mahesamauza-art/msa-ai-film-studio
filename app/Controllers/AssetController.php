@@ -74,7 +74,12 @@ final class AssetController
     {
         [$type, $a] = $this->asset($slug, $id);
         $imgs = Asset::images((int) $a['id']);
+        $cartoonJobs = Database::all("SELECT * FROM ai_jobs WHERE asset_id = ? AND status IN ('pending','processing','done') ORDER BY id DESC", [$a['id']]);
         View::render('assets/show', [
+            'cartoonJobs' => $cartoonJobs,
+            'aiportReady' => \App\Services\AIport::configured(),
+            'aiportPrice' => \App\Services\AIport::imagePrice(),
+            'geminiImage' => \App\Services\Gemini::imageModel(),
             'title' => $a['name'],
             'type' => $type, 'cfg' => Asset::TYPES[$type], 'a' => $a,
             'images' => $imgs,
@@ -277,6 +282,51 @@ final class AssetController
         Audit::log('asset_ai_described', $type, (int) $a['id'], ['image' => (int) $img['id'], 'fields' => $filled]);
         Flash::set('success', "AI membaca foto dan mengisi $filled field. Periksa hasilnya, sunting bila perlu, lalu kunci.");
         Http::redirect("/$slug/{$a['id']}");
+    }
+
+    /** Foto asli → kartun 2D (Gemini langsung, atau AIport dengan persetujuan rupiah). */
+    public function cartoon(string $slug, string $id): void
+    {
+        [$type, $a] = $this->unlocked($slug, $id);
+        $img = Database::one('SELECT * FROM asset_images WHERE id = ? AND asset_id = ? AND archived_at IS NULL', [(int) Http::input('image_id'), $a['id']]);
+        $mode = Http::input('mode') === 'portrait' ? 'portrait' : 'sheet';
+        $provider = Http::input('provider') === 'gemini' ? 'gemini' : 'aiport';
+        if (!$img) {
+            Flash::set('error', 'Pilih foto sumber.');
+            Http::redirect("/$slug/{$a['id']}#kartun");
+        }
+        if ($provider === 'aiport') {
+            if (empty($_POST['agree'])) {
+                Flash::set('error', 'Centang persetujuan biaya AIport terlebih dahulu.');
+                Http::redirect("/$slug/{$a['id']}#kartun");
+            }
+            $price = \App\Services\AIport::imagePrice();
+            try {
+                $bal = \App\Services\AIport::balance()['balance'];
+                if ($bal < $price) {
+                    throw new \App\Services\AIportException('Saldo AIport tidak cukup (Rp ' . number_format($bal, 0, ',', '.') . ').');
+                }
+                \App\Services\AiProduction::submitCartoon($a, $img, $mode, $price);
+                Flash::set('success', 'Foto dikirim ke AIport. Hasil kartun masuk ke galeri ini dalam beberapa menit (halaman memperbarui sendiri).');
+            } catch (\App\Services\AIportException $e) {
+                Flash::set('error', $e->getMessage());
+            }
+            Http::redirect("/$slug/{$a['id']}#kartun");
+        }
+        $path = Asset::imagePath($a, $img);
+        @set_time_limit(200);
+        session_write_close();
+        try {
+            $r = \App\Services\Gemini::generateImage(\App\Services\AiProduction::cartoonPrompt($a, $mode), [[$img['mime'], $path]], $mode === 'sheet' ? '16:9' : '9:16', null);
+            \App\Services\AiProduction::saveAssetImage($a, $r['bytes'], $r['mime'], $mode === 'sheet' ? 'Kartun 2D – character sheet (Gemini)' : 'Kartun 2D (Gemini)');
+            session_start();
+            Audit::log('asset_cartoon', $type, (int) $a['id'], ['provider' => 'gemini', 'mode' => $mode]);
+            Flash::set('success', 'Kartun 2D jadi dan masuk galeri. Ketuk "Jadikan utama" bila sudah cocok, lalu Kunci.');
+        } catch (\App\Services\GeminiException $e) {
+            session_start();
+            Flash::set('error', $e->getMessage());
+        }
+        Http::redirect("/$slug/{$a['id']}#kartun");
     }
 
     public function media(string $id, string $img): void

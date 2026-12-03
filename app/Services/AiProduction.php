@@ -154,6 +154,65 @@ final class AiProduction
         return $id;
     }
 
+    /** Gaya kartun bersama (sama untuk semua karakter agar seragam). */
+    public static function cartoonStyle(): string
+    {
+        return Setting::get('cartoon_style', '') ?: '2D cartoon animation style, clean bold outlines, warm cel shading, consistent proportions';
+    }
+
+    /** Prompt foto asli → kartun 2D. $mode: sheet | portrait */
+    public static function cartoonPrompt(array $asset, string $mode): string
+    {
+        $type = ['character' => 'character', 'location' => 'location', 'prop' => 'object'][$asset['type']] ?? 'subject';
+        $desc = trim((string) ($asset['summary'] ?? ''));
+        $style = self::cartoonStyle();
+        if ($asset['type'] !== 'character') {
+            return "Redraw the $type in the reference photo as a $style illustration. Keep its real shape, materials, colors and proportions recognizable. "
+                . ($desc !== '' ? "Notes: $desc. " : '')
+                . ($mode === 'sheet' ? 'Show it from front, side and three-quarter angles on a plain cream background. ' : 'Single clear view on a plain cream background. ')
+                . 'No people, no text, no watermark.';
+        }
+        $who = mb_strtoupper($asset['name']);
+        $base = "Turn the real person in the reference photo into a cartoon character named $who. $style. "
+            . 'Keep the real face recognizable: same face shape, eyes, nose, mouth, skin tone, hairstyle and hair color, approximate age and body build, and the same clothing and colors. '
+            . ($desc !== '' ? "Character notes: $desc. " : '');
+        return $base . ($mode === 'sheet'
+            ? 'Layout as a character design sheet: first row full body front view, side view, back view; second row 6 facial expressions (happy, laughing, surprised, annoyed, confused, sad). Same character in every view. Plain cream background, no other characters, no text labels, no watermark.'
+            : 'Single full-body front view, neutral friendly pose, plain cream background, no other characters, no text, no watermark.');
+    }
+
+    /** Kirim foto aset ke AIport untuk dijadikan kartun 2D (hasil masuk galeri aset). */
+    public static function submitCartoon(array $asset, array $img, string $mode, int $estimate): int
+    {
+        $path = Asset::imagePath($asset, $img);
+        if (!$path) {
+            throw new AIportException('Foto sumber tidak ditemukan.');
+        }
+        $url = AIport::uploadImage($path, $img['mime']);
+        if (AIport::IMAGE_MODELS[AIport::imageModel()][1] !== 'img2img') {
+            throw new AIportException('Model gambar AIport saat ini tidak memakai foto referensi. Pilih model "dengan referensi" di API Connections.');
+        }
+        [$jobId, $model] = AIport::submitImage(self::cartoonPrompt($asset, $mode), [$url], $mode === 'sheet' ? '16:9' : '9:16');
+        $id = Database::insert('ai_jobs', [
+            'project_id' => null, 'scene_id' => null, 'asset_id' => $asset['id'], 'kind' => 'image', 'model' => $model,
+            'remote_job_id' => $jobId, 'status' => 'pending', 'estimated_idr' => $estimate,
+            'params' => json_encode(['cartoon' => $mode, 'source_image' => (int) $img['id']]), 'created_by' => Auth::id(),
+        ]);
+        Audit::log('ai_job_submitted', $asset['type'], (int) $asset['id'], ['kind' => 'cartoon', 'mode' => $mode, 'estimate_idr' => $estimate]);
+        return $id;
+    }
+
+    /** Simpan gambar kartun ke galeri aset (bukan foto utama — Owner yang memilih). */
+    public static function saveAssetImage(array $asset, string $bytesOrPath, string $mime, string $label, bool $isPath = false): int
+    {
+        Asset::ensureDir($asset['type'], (int) $asset['id']);
+        $ext = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$mime] ?? 'png';
+        $name = date('Ymd_His') . '_kartun_' . bin2hex(random_bytes(3)) . '.' . $ext;
+        $dest = Asset::dir($asset['type'], (int) $asset['id']) . '/' . $name;
+        $isPath ? rename($bytesOrPath, $dest) : file_put_contents($dest, $bytesOrPath);
+        return Database::insert('asset_images', ['asset_id' => $asset['id'], 'kind' => 'reference', 'label' => mb_substr($label, 0, 120), 'path' => $name, 'mime' => $mime, 'created_by' => Auth::id()]);
+    }
+
     /** Antrekan gambar Gemini (diproses satu per satu oleh pemantau/cron). */
     public static function queueGemini(array $project, array $scene): int
     {
@@ -369,6 +428,17 @@ final class AiProduction
 
     private static function import(array $job): array
     {
+        if (!empty($job['asset_id'])) {
+            $asset = Database::one('SELECT * FROM assets WHERE id = ?', [$job['asset_id']]);
+            if (!$asset) {
+                return ['status' => 'imported', 'error' => 'Aset tidak ditemukan; hasil tidak dipasang.'];
+            }
+            $tmp = Storage::root() . '/tmp/cartoon_' . (int) $job['id'] . '.img';
+            $mime = AIport::download($job['result_url'], $tmp, ['image/png', 'image/jpeg', 'image/webp'], 40);
+            $p = json_decode((string) $job['params'], true) ?: [];
+            self::saveAssetImage($asset, $tmp, $mime, ($p['cartoon'] ?? '') === 'sheet' ? 'Kartun 2D – character sheet (AIport)' : 'Kartun 2D (AIport)', true);
+            return ['status' => 'imported', 'error' => null];
+        }
         $scene = Database::one('SELECT s.*, p.uuid FROM scenes s JOIN projects p ON p.id = s.project_id WHERE s.id = ?', [$job['scene_id']]);
         if (!$scene) {
             return ['status' => 'imported', 'error' => 'Adegan tidak ditemukan; hasil tidak dipasang.'];

@@ -82,6 +82,8 @@ $r->post("/$S/{id:\d+}/archive", [AssetController::class, 'archive']);
 $r->post("/$S/{id:\d+}/restore", [AssetController::class, 'restore']);
 $r->post("/$S/{id:\d+}/attach", [AssetController::class, 'attach']);
 $r->post("/$S/{id:\d+}/describe", [AssetController::class, 'describe']);
+$r->post("/$S/{id:\d+}/cartoon", [AssetController::class, 'cartoon']);
+$r->get('/ai/jobs/{id:\d+}', [AiController::class, 'jobAny']);
 
 // Storyboard, Scene Manager, Image Studio (PHASE 4)
 $r->get('/{mode:storyboard|scenes|images}', [SceneController::class, 'picker']);
