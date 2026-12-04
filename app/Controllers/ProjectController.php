@@ -76,7 +76,26 @@ final class ProjectController
             'assets' => \App\Models\Asset::forProject((int) $p['id']),
             'approvedOutline' => \App\Models\Script::activeApproved((int) $p['id'], 'outline'),
             'aiReady' => \App\Services\Gemini::configured(),
+            'guide' => \App\Services\ProjectGuide::build($p),
+            'attachable' => \App\Services\ProjectGuide::attachable((int) $p['id']),
         ]);
+    }
+
+    /** Pasang aset pustaka yang sudah ada ke proyek ini (tanpa pindah halaman). */
+    public function attachAssets(string $uuid): void
+    {
+        $p = $this->findOr404($uuid);
+        $n = 0;
+        foreach ((array) ($_POST['asset_ids'] ?? []) as $aid) {
+            $a = \App\Models\Asset::find((int) $aid);
+            if ($a && !$a['archived_at']) {
+                \App\Models\Asset::attach((int) $p['id'], (int) $a['id']);
+                Audit::log('asset_attached', 'project', (int) $p['id'], ['asset' => (int) $a['id']]);
+                $n++;
+            }
+        }
+        Flash::set($n ? 'success' : 'error', $n ? "$n aset dipasang ke proyek. Ketuk \"Perbarui dari naskah\" di Storyboard agar adegan ikut memakainya." : 'Pilih aset yang mau dipasang.');
+        Http::redirect('/projects/' . $uuid . '#aset');
     }
 
     public function edit(string $uuid): void

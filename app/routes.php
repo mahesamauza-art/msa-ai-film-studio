@@ -61,6 +61,7 @@ $r->post('/projects/{uuid}/script/{id}/approve', [ScriptwriterController::class,
 $r->get('/projects/{uuid}/script/{id}/download', [ScriptwriterController::class, 'download']);
 
 // Aset proyek (PHASE 3)
+$r->post('/projects/{uuid}/assets/attach', [ProjectController::class, 'attachAssets']);
 $r->post('/projects/{uuid}/assets/import', [AssetController::class, 'importFromOutline']);
 $r->post('/projects/{uuid}/assets/{id}/detach', [AssetController::class, 'detach']);
 $r->get('/media/asset/{id:\d+}/{img:\d+}', [AssetController::class, 'media']);

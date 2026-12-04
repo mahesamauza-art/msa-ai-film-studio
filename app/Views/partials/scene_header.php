@@ -3,7 +3,16 @@ use App\Models\Scene;
 
 $base = '/projects/' . $p['uuid'];
 $target = (int) $p['target_duration_sec'];
+$g = \App\Services\ProjectGuide::build($p);
+$high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
 ?>
+<?php if ($g['issues'] || $g['next']): ?>
+    <a href="<?= url($base . '#panduan') ?>" class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border <?= $high ? 'border-rose-500/30 bg-rose-500/10' : 'border-white/10 bg-white/[0.03]' ?> px-4 py-3 text-sm">
+        <?php if ($g['issues']): ?><span class="<?= $high ? 'text-rose-200' : 'text-amber-200' ?>">⚠️ <?= count($g['issues']) ?> hal perlu dibereskan agar konsisten</span><?php endif; ?>
+        <?php if ($g['next']): ?><span class="text-slate-300">· Berikutnya: <b class="text-white"><?= e($g['next']['label']) ?></b></span><?php endif; ?>
+        <span class="ml-auto text-accent-300">Lihat panduan →</span>
+    </a>
+<?php endif; ?>
 <section class="card p-5 mb-5 space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>

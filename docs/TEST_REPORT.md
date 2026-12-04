@@ -156,3 +156,12 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 102 | Gemini: hasil langsung masuk galeri | ✅ |
 | 103 | Foto asli tidak diubah; Owner memilih "Jadikan utama" lalu Kunci | ✅ |
 
+## v0.10.0 — Panduan produksi & pemeriksa konsistensi
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 104 | Halaman proyek: "Langkah berikutnya" dihitung otomatis dari data (10 langkah, naskah → ekspor) | ✅ |
+| 105 | Pemeriksa konsistensi: pembicara tidak ada di karakter (saran ejaan mirip), karakter tanpa foto utama/belum dikunci, nama karakter mirip, pembicara tidak dicentang di adegan, adegan tanpa lokasi, aset tanpa foto (dikelompokkan) | ✅ |
+| 106 | Storyboard menampilkan ringkasan masalah + langkah berikutnya, tautan ke panduan | ✅ |
+| 107 | Pasang karakter/lokasi/properti dari pustaka langsung di halaman proyek (centang → Pasang) | ✅ |
+

@@ -55,26 +55,7 @@ $archived = $p['archived_at'] !== null;
 
 <div class="grid lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2 space-y-6">
-        <section class="card p-5">
-            <h3 class="section-title mb-1">Tahap Produksi</h3>
-            <p class="text-xs text-slate-500 mb-4">Tandai posisi proyek di alur produksi. Langkah yang modulnya belum dibangun tetap bisa ditandai untuk perencanaan, dikerjakan di luar aplikasi sementara.</p>
-            <ol class="grid sm:grid-cols-2 gap-2">
-                <?php foreach (Catalog::STEPS as $n => [$label, $phase]):
-                    $cur = (int) $p['current_step'];
-                    $state = $n < $cur ? 'done' : ($n === $cur ? 'current' : 'todo'); ?>
-                    <li>
-                        <form method="post" action="<?= url('/projects/' . $p['uuid'] . '/step') ?>">
-                            <?= csrf_field() ?><input type="hidden" name="step" value="<?= $n ?>">
-                            <button class="step step-<?= $state ?>" <?= $archived ? 'disabled' : '' ?> title="Tandai sebagai langkah saat ini">
-                                <span class="step-num"><?= $state === 'done' ? '✓' : $n ?></span>
-                                <span class="flex-1 text-left"><?= e($label) ?></span>
-                                <span class="text-[10px] <?= $phase <= Catalog::CURRENT_PHASE ? 'text-emerald-400' : 'text-slate-500' ?>">P<?= $phase ?></span>
-                            </button>
-                        </form>
-                    </li>
-                <?php endforeach; ?>
-            </ol>
-        </section>
+        <?php View::partial('project_guide', ['guide' => $guide, 'p' => $p]); ?>
 
         <section class="card p-5" id="aset">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -121,8 +102,28 @@ $archived = $p['archived_at'] !== null;
                     </div>
                 </div>
             <?php endforeach; ?>
+            <?php if (!$archived && ($attachable['character'] || $attachable['location'] || $attachable['prop'])): ?>
+                <form method="post" action="<?= url('/projects/' . $p['uuid'] . '/assets/attach') ?>" class="rounded-xl bg-ink-850 p-3 mt-3 space-y-2">
+                    <?= csrf_field() ?>
+                    <div class="text-sm text-slate-200">📚 Pasang dari pustaka (karakter/lokasi/properti yang sudah pernah dibuat)</div>
+                    <?php foreach (['character' => 'Karakter', 'location' => 'Lokasi', 'prop' => 'Properti'] as $t => $lbl): if (!$attachable[$t]) continue; ?>
+                        <div class="text-[11px] text-slate-500 mt-1"><?= $lbl ?></div>
+                        <div class="flex flex-wrap gap-2">
+                            <?php foreach ($attachable[$t] as $a): ?>
+                                <label class="flex items-center gap-1.5 rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-200">
+                                    <input type="checkbox" name="asset_ids[]" value="<?= (int) $a['id'] ?>">
+                                    <?php if ($a['main_image_id']): ?><img src="<?= url('/media/asset/' . $a['id'] . '/' . $a['main_image_id']) ?>" alt="" class="w-6 h-6 rounded object-cover"><?php endif; ?>
+                                    <?= e($a['name']) ?><?= $a['is_locked'] ? ' 🔒' : '' ?>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endforeach; ?>
+                    <button class="btn btn-secondary text-xs">Pasang yang dicentang</button>
+                </form>
+            <?php endif; ?>
             <?php if (!$archived): ?>
                 <div class="flex flex-wrap gap-2 text-xs mt-2">
+                    <span class="text-slate-500">Buat baru:</span>
                     <a class="text-accent-400" href="<?= url('/characters/create?project=' . $p['id']) ?>">+ Karakter</a>
                     <a class="text-accent-400" href="<?= url('/locations/create?project=' . $p['id']) ?>">+ Lokasi</a>
                     <a class="text-accent-400" href="<?= url('/props/create?project=' . $p['id']) ?>">+ Properti</a>

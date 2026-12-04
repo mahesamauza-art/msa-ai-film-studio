@@ -76,6 +76,12 @@ Belum ada di PHASE 1 (disengaja): hapus permanen proyek, multi-user.
 - [x] PHASE 7 Film Editor: campur suara + SFX + musik, subtitle mengikuti waktu suara, tahan frame terakhir bila suara lebih panjang
 - [x] PHASE 8 Export Studio: TikTok/Reels 1080p, WhatsApp kecil, YouTube 16:9 & Instagram 1:1 (latar blur), MP3
 
+## v0.10.0 — Lebih konsisten & mudah ✅
+- [x] Panduan produksi otomatis (langkah berikutnya satu tombol)
+- [x] Pemeriksa konsistensi dengan tombol perbaikan
+- [x] Pasang aset dari pustaka langsung di halaman proyek
+- [x] Foto asli → kartun 2D di studio aset (v0.9.0)
+
 ## PHASE 5 — ElevenLabs & Voice Studio
 - Daftar suara dari akun, profil suara per karakter, Voice ID disimpan
 - TTS per baris dialog, narasi, SFX; preview, unduh, simpan per scene
