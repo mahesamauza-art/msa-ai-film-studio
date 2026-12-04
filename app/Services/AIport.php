@@ -96,7 +96,8 @@ final class AIport
     public static function uploadImage(string $path, string $mime): string
     {
         $hash = sha1_file($path);
-        $cached = Database::value('SELECT url FROM aiport_uploads WHERE file_hash = ?', [$hash]);
+        // URL unggahan AIport bisa kedaluwarsa → cache hanya dipakai 2 jam
+        $cached = Database::value('SELECT url FROM aiport_uploads WHERE file_hash = ? AND created_at > (NOW() - INTERVAL 2 HOUR)', [$hash]);
         if ($cached) {
             return (string) $cached;
         }
@@ -112,7 +113,7 @@ final class AIport
         if (!str_starts_with($url, 'https://')) {
             throw new AIportException('Unggah referensi ke AIport gagal (URL tidak valid).');
         }
-        Database::query('INSERT IGNORE INTO aiport_uploads (file_hash, url) VALUES (?, ?)', [$hash, $url]);
+        Database::query('REPLACE INTO aiport_uploads (file_hash, url, created_at) VALUES (?, ?, NOW())', [$hash, $url]);
         return $url;
     }
 

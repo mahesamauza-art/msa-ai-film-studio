@@ -190,3 +190,11 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 116 | Galat tak terduga saat kirim/pantau dicatat di log & ditampilkan, antrean tetap jalan | ✅ |
 | 117 | `php bin/diagnose.php`: versi, cron, saldo, 12 job terakhir + galat, 15 baris log (key disamarkan) | ✅ |
 
+## v0.10.4 — "Provider failed" AIport
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 118 | Cache URL unggahan AIport dibatasi 2 jam (URL lama bisa kedaluwarsa); cache lama dikosongkan lewat migrasi 010 | ✅ |
+| 119 | "Provider failed" → dikirim ulang otomatis SEKALI dengan unggahan baru → berhasil | ✅ |
+| 120 | Log gagal mencatat jenis, model, dan jumlah referensi | ✅ |
+

@@ -321,7 +321,7 @@ final class AiProduction
     private static function sendQueued(array $job): array
     {
         // Job antre yang tidak terkirim > 20 menit dianggap macet (belum dikirim = tidak ada biaya) agar tidak menahan antrean
-        Database::query("UPDATE ai_jobs SET status = 'failed', error = 'Antrean macet (tidak terkirim ke AIport, tanpa biaya). Silakan coba lagi.' WHERE provider = 'aiport' AND status = 'pending' AND remote_job_id IS NULL AND created_at < (NOW() - INTERVAL 20 MINUTE)");
+        Database::query("UPDATE ai_jobs SET status = 'failed', error = 'Antrean macet (tidak terkirim ke AIport, tanpa biaya). Silakan coba lagi.' WHERE provider = 'aiport' AND status = 'pending' AND remote_job_id IS NULL AND updated_at < (NOW() - INTERVAL 20 MINUTE)");
         if ((string) Database::value('SELECT status FROM ai_jobs WHERE id = ?', [$job['id']]) !== 'pending') {
             return [];
         }
@@ -451,6 +451,14 @@ final class AiProduction
             }
             $r = AIport::job($job['remote_job_id']);
             $upd = ['credits_used' => $r['credits_used'], 'refunded' => $r['refunded'] ? 1 : 0];
+            $params = json_decode((string) $job['params'], true) ?: [];
+            if ($r['status'] === 'failed' && empty($params['retried']) && preg_match('/provider failed|try again|timeout|temporar/i', (string) $r['error'])) {
+                // Gangguan sementara di penyedia: kirim ulang SEKALI dengan unggahan referensi baru (job gagal di AIport tidak ditagih)
+                Database::query('DELETE FROM aiport_uploads');
+                Database::update('ai_jobs', ['status' => 'pending', 'remote_job_id' => null, 'error' => 'Percobaan pertama gagal di penyedia (' . mb_substr((string) $r['error'], 0, 80) . ') — dicoba ulang otomatis.', 'params' => json_encode($params + ['retried' => 1, 'first_remote' => $job['remote_job_id']])], 'id = ?', [$job['id']]);
+                Logger::error('AIport job #' . $job['id'] . ' gagal (' . $r['error'] . ') — dicoba ulang sekali');
+                return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
+            }
             if ($r['status'] === 'failed') {
                 $upd += ['status' => 'failed', 'error' => $r['error'] ?: 'Gagal di AIport'];
                 self::onFailed($job);
@@ -535,6 +543,7 @@ final class AiProduction
                 Scene::setStatus(Scene::hydrate($s), 'approved', 'Video AIport gagal — kembali ke Disetujui');
             }
         }
-        Logger::error('AIport job gagal #' . (int) $job['id']);
+        $p = json_decode((string) ($job['params'] ?? ''), true) ?: [];
+        Logger::error('AIport job gagal #' . (int) $job['id'] . ' (' . $job['kind'] . ', model ' . $job['model'] . ', referensi ' . ($p['refs'] ?? '-') . ')');
     }
 }
