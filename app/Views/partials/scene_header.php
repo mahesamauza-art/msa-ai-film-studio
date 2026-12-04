@@ -57,6 +57,49 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
                     <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-primary text-xs">🖼️ Gambar semua adegan</a>
                     <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video adegan disetujui</a>
                 </div>
+
+                <?php
+                $mId = \App\Services\AiProduction::masterSceneId((int) $p['id']);
+                $alw = \App\Services\AiProduction::alwaysMap((int) $p['id']);
+                $pa = \App\Models\Asset::forProject((int) $p['id']);
+                $pAssets = array_merge($pa['character'], $pa['prop']);
+                $withImg = array_filter($scenes, fn($s) => $s['image_id']);
+                $nApproved = count(array_filter($scenes, fn($s) => in_array($s['status'], ['approved', 'waiting_approval'], true) && !$s['video_path']));
+                ?>
+                <details class="text-xs rounded-lg border border-white/10 p-2" <?= ($mId || $alw) ? '' : 'open' ?>>
+                    <summary class="cursor-pointer text-slate-200 font-medium">🎯 Konsistensi film <?= $mId ? '· master ruangan: adegan ' . (int) (array_values(array_filter($scenes, fn($s) => (int) $s['id'] === $mId))[0]['scene_number'] ?? 0) : '· belum diatur' ?></summary>
+                    <form method="post" action="<?= url($base . '/ai/consistency') ?>" class="mt-3 space-y-3">
+                        <?= csrf_field() ?>
+                        <div>
+                            <label class="label">Master ruangan (gambar contoh tata letak untuk semua adegan)</label>
+                            <select name="master_scene" class="input text-xs">
+                                <option value="0">— tidak ada —</option>
+                                <?php foreach ($withImg as $s): ?>
+                                    <option value="<?= (int) $s['id'] ?>" <?= (int) $s['id'] === $mId ? 'selected' : '' ?>>Adegan <?= (int) $s['scene_number'] ?> — <?= e(mb_substr((string) $s['visual_description'], 0, 50)) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p class="text-[11px] text-slate-500 mt-1">Pilih gambar adegan yang ruangannya paling benar. Gambar itu ikut dikirim sebagai referensi pertama: ranjang, jendela, lemari, lampu, dan sudut kamera ditiru persis.</p>
+                        </div>
+                        <?php if ($pAssets): ?>
+                            <div class="space-y-2">
+                                <div class="label">Selalu ada di setiap adegan (walau tidak disebut naskah)</div>
+                                <?php foreach ($pAssets as $a): $on = array_key_exists((int) $a['id'], $alw) || array_key_exists((string) $a['id'], $alw); ?>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <label class="flex items-center gap-1 min-w-36"><input type="checkbox" name="always[<?= (int) $a['id'] ?>]" value="1" <?= $on ? 'checked' : '' ?>> <span class="text-slate-200"><?= e($a['name']) ?></span></label>
+                                        <input class="input text-xs flex-1 min-w-40" name="note[<?= (int) $a['id'] ?>]" value="<?= e($alw[$a['id']] ?? '') ?>" placeholder="<?= $a['type'] === 'character' ? 'keadaan bila tidak disebut, mis. tidur pulas di kasur di samping Mikwo' : 'posisi, mis. tergantung di tiang atas kiri' ?>">
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                        <button class="btn btn-secondary text-xs">Simpan konsistensi</button>
+                    </form>
+                    <?php if ($nApproved): ?>
+                        <form method="post" action="<?= url($base . '/scenes/reopen') ?>" class="mt-3 border-t border-white/5 pt-3" data-confirm="Buka kunci <?= $nApproved ?> adegan yang disetujui agar bisa dibuat ulang? Gambar lama tetap tersimpan di galeri adegan.">
+                            <?= csrf_field() ?>
+                            <button class="btn btn-ghost text-xs">🔓 Buka kunci <?= $nApproved ?> adegan disetujui (untuk dibuat ulang)</button>
+                        </form>
+                    <?php endif; ?>
+                </details>
                 <details class="text-xs">
                     <summary class="cursor-pointer text-slate-400">Pilihan lain</summary>
                     <div class="mt-2 space-y-2">

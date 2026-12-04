@@ -30,6 +30,32 @@ final class AiController
         Http::back("/projects/$uuid/storyboard");
     }
 
+    /** Pengaturan konsistensi: master ruangan + tokoh/properti yang selalu ada. */
+    public function consistency(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        $pid = (int) $p['id'];
+        $master = (int) Http::input('master_scene');
+        if ($master && !Database::value('SELECT COUNT(*) FROM scenes WHERE id = ? AND project_id = ? AND image_id IS NOT NULL', [$master, $pid])) {
+            $master = 0;
+        }
+        AiProduction::setMasterScene($pid, $master);
+        $ids = array_map('intval', array_keys((array) ($_POST['always'] ?? [])));
+        $notes = (array) ($_POST['note'] ?? []);
+        $pa = \App\Models\Asset::forProject($pid);
+        $allowed = array_column(array_merge($pa['character'], $pa['prop']), 'type', 'id');
+        $map = [];
+        foreach ($ids as $id) {
+            if (isset($allowed[$id]) && $allowed[$id] !== 'location') {
+                $map[$id] = mb_substr(trim((string) ($notes[$id] ?? '')), 0, 200);
+            }
+        }
+        AiProduction::setAlwaysMap($pid, $map);
+        Audit::log('settings_updated', 'project', $pid, ['master_scene' => $master, 'always' => array_keys($map)]);
+        Flash::set('success', 'Konsistensi disimpan' . ($master ? ': gambar adegan master dipakai sebagai contoh ruangan untuk semua adegan lain.' : '.') . ' Prompt adegan Draft disusun ulang otomatis.');
+        Http::back("/projects/$uuid/storyboard");
+    }
+
     /** Mode "hanya karakter": latar/interior & properti tidak dikirim ke AI. */
     public function mode(string $uuid): void
     {
@@ -250,6 +276,10 @@ final class AiController
             if ($kind === 'image') {
                 if (!Scene::editable($s)) {
                     $skipped[] = [$n, 'adegan sudah disetujui/terkunci'];
+                    continue;
+                }
+                if ($regen && $sceneParam === 'all' && (int) $s['id'] === AiProduction::masterSceneId((int) $p['id'])) {
+                    $skipped[] = [$n, 'adegan master ruangan (tidak ikut dibuat ulang)'];
                     continue;
                 }
                 if ($s['image_id'] && !$regen) {

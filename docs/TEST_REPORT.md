@@ -221,3 +221,15 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 131 | Deskripsi aset dipotong per kolom utuh (tidak lagi "bahan &.") | ✅ |
 | 132 | Prompt otomatis selalu disusun ulang saat dikirim & saat halaman adegan dibuka; prompt tulisan Owner tetap dipakai apa adanya | ✅ |
 | 133 | Halaman persetujuan: bila anggaran kurang, centang persetujuan sekaligus menaikkan batas ke terpakai + perkiraan (dibulatkan ribuan) — satu tombol | ✅ |
+
+## v0.10.9 — Master ruangan & tokoh selalu ada
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 134 | Temuan: 14 gambar memakai tata ruang berbeda (kasur lantai ↔ ranjang tinggi, jendela/lemari pindah), Cucung hilang di 6 adegan, lampu berganti, langit subuh masih malam, benda tambahan (kucing, teko, senter) | ✅ ditemukan |
+| 135 | Panel "🎯 Konsistensi film" di Storyboard: pilih adegan master ruangan | ✅ |
+| 136 | Gambar master dikirim sebagai referensi pertama (AIport & Gemini) + aturan "tiru persis tata letak, yang berubah hanya pose tokoh" | ✅ |
+| 137 | Tokoh/properti "selalu ada" + keadaan default (mis. "tidur pulas di samping Mikwo") masuk ke PEMERAN & AKSI walau tidak disebut naskah | ✅ |
+| 138 | Langit di jendela mengikuti JAM di judul adegan (malam / fajar subuh / pagi) | ✅ |
+| 139 | Larangan hewan/benda tambahan; kelambu tidak dipakai sebagai selimut | ✅ |
+| 140 | Tombol "Buka kunci adegan disetujui" (tanpa video) agar bisa dibuat ulang; adegan master tidak ikut dibuat ulang | ✅ |

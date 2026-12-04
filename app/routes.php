@@ -92,6 +92,7 @@ $r->get('/{mode:storyboard|scenes|images}', [SceneController::class, 'picker']);
 $r->get('/projects/{uuid}/storyboard', [SceneController::class, 'storyboard']);
 $r->get('/projects/{uuid}/scenes', [SceneController::class, 'index']);
 $r->post('/projects/{uuid}/scenes/breakdown', [SceneController::class, 'breakdown']);
+$r->post('/projects/{uuid}/scenes/reopen', [SceneController::class, 'reopenAll']);
 $r->get('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'show']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'save']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/rebuild', [SceneController::class, 'rebuild']);
@@ -136,6 +137,7 @@ $r->post('/projects/{uuid}/flow/{scene:\d+}/upload', [FlowController::class, 'up
 // Produksi otomatis via AIport
 $r->post('/projects/{uuid}/ai/budget', [AiController::class, 'budget']);
 $r->post('/projects/{uuid}/ai/mode', [AiController::class, 'mode']);
+$r->post('/projects/{uuid}/ai/consistency', [AiController::class, 'consistency']);
 $r->get('/projects/{uuid}/ai/confirm', [AiController::class, 'confirm']);
 $r->post('/projects/{uuid}/ai/run', [AiController::class, 'run']);
 $r->post('/projects/{uuid}/ai/gemini-batch', [AiController::class, 'geminiBatch']);

@@ -26,6 +26,25 @@ final class ScenePrompt
         return (string) $fn();
     }
 
+    /** Keadaan langit di jendela dari judul adegan (JAM HH.MM / kata waktu). */
+    public static function skyLine(string $heading): string
+    {
+        $h = mb_strtoupper($heading);
+        $hour = null;
+        if (preg_match('/JAM\s*(\d{1,2})[.:](\d{2})/u', $h, $m)) {
+            $hour = (int) $m[1] + ((int) $m[2]) / 60;
+        }
+        $sky = match (true) {
+            $hour !== null && $hour >= 4 && $hour < 5.4, $hour === null && str_contains($h, 'SUBUH') => 'fajar subuh: langit biru tua keunguan dengan semburat jingga tipis di cakrawala, bulan memudar, lampu rumah seberang masih menyala',
+            $hour !== null && $hour >= 5.4 && $hour < 9, $hour === null && str_contains($h, 'PAGI') => 'pagi: langit terang kekuningan, sinar matahari pagi masuk dari jendela',
+            $hour !== null && $hour >= 9 && $hour < 16, $hour === null && str_contains($h, 'SIANG') => 'siang terang',
+            $hour !== null && $hour >= 16 && $hour < 18.5, $hour === null && str_contains($h, 'SORE') => 'sore: langit jingga keemasan',
+            $hour !== null, str_contains($h, 'MALAM'), str_contains($h, 'DINI HARI') => 'malam gelap: langit biru gelap, bulan, lampu rumah seberang menyala',
+            default => '',
+        };
+        return $sky === '' ? '' : 'Langit di jendela: ' . $sky . '.';
+    }
+
     /** Prompt ini buatan otomatis (boleh disusun ulang), bukan tulisan tangan Owner? */
     public static function isAuto(string $prompt, string $kind): bool
     {
@@ -98,7 +117,8 @@ final class ScenePrompt
         foreach (self::orderCast($chars, $visual) as $a) {
             $name = mb_strtoupper($a['name']);
             $mine = $own[(int) $a['id']] ?? [];
-            $act = $mine ? implode(' ', $mine) : (in_array(mb_strtolower($a['name']), $speakers, true) ? 'sedang berbicara.' : 'tidak melakukan aksi; tetap diam di posisinya.');
+            $note = trim((string) ($a['always_note'] ?? ''));
+            $act = $mine ? implode(' ', $mine) : (in_array(mb_strtolower($a['name']), $speakers, true) ? 'sedang berbicara.' : ($note !== '' ? rtrim($note, '. ') . '.' : 'tidak melakukan aksi; tetap diam di posisinya.'));
             $out[] = '- ' . $name . ' = ' . self::castTag($a) . '. Yang dilakukan ' . $name . ': ' . Asset::clip($act, 420);
         }
         if (count($chars) > 1) {
@@ -114,7 +134,8 @@ final class ScenePrompt
         if (!$props) {
             return '';
         }
-        $fn = array_map(fn($a) => mb_strtoupper($a['name']) . ' tetap sebagai ' . mb_strtolower(trim((string) ($a['attr']['category'] ?? '')) ?: 'benda itu sendiri'), $props);
+        $fn = array_map(fn($a) => mb_strtoupper($a['name']) . ' tetap sebagai ' . (mb_strtolower(trim((string) ($a['attr']['category'] ?? ''))) ?: 'benda itu sendiri')
+            . (trim((string) ($a['always_note'] ?? '')) !== '' ? ' (' . rtrim(trim($a['always_note']), '. ') . ')' : ''), $props);
         return 'ATURAN PROPERTI: setiap properti muncul paling banyak SATU kali, dengan bentuk, warna, fungsi, dan posisi aslinya — tidak boleh dipakai sebagai benda lain (mis. tikar tetap alas lantai, bukan selimut atau sprei; lampu gantung tetap tergantung, tidak digandakan). '
             . implode('; ', $fn) . '. Benda yang tidak ada di daftar ini digambar sederhana dan berbeda dari properti di atas.';
     }
@@ -186,6 +207,10 @@ final class ScenePrompt
         if ($cast !== '') {
             $lines[] = $cast;
         }
+        $sky = self::skyLine((string) ($s['heading'] ?? ''));
+        if ($sky !== '') {
+            $lines[] = $sky;
+        }
         $rules = self::propRules($assets['prop'] ?? []);
         if ($rules !== '') {
             $lines[] = $rules;
@@ -221,6 +246,10 @@ final class ScenePrompt
         $cast = self::castBlock($s, $assets['character'] ?? []);
         if ($cast !== '') {
             $lines[] = $cast;
+        }
+        $sky = self::skyLine((string) ($s['heading'] ?? ''));
+        if ($sky !== '') {
+            $lines[] = $sky;
         }
         $rules = self::propRules($assets['prop'] ?? []);
         if ($rules !== '') {

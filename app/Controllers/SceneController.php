@@ -220,6 +220,23 @@ final class SceneController
         Http::redirect("/projects/$uuid/scenes/{$s['id']}");
     }
 
+    /** Buka kunci semua adegan yang disetujui (belum punya video) agar bisa dibuat ulang. */
+    public function reopenAll(string $uuid): void
+    {
+        $p = $this->writable($uuid);
+        $note = mb_substr(trim(Http::input('note')) ?: 'Dibuka untuk menyamakan ruangan & tokoh', 0, 1000);
+        $n = 0;
+        foreach (Scene::forProject((int) $p['id']) as $s) {
+            if (in_array($s['status'], ['approved', 'waiting_approval'], true) && !$s['video_path']) {
+                Scene::setStatus($s, 'revision_required', 'Diminta revisi: ' . $note, ['revision_note' => $note]);
+                $n++;
+            }
+        }
+        Audit::log('scene_status', 'project', (int) $p['id'], ['reopen_all' => $n]);
+        Flash::set('success', $n ? "$n adegan dibuka kembali (Perlu revisi). Sekarang bisa dibuat ulang." : 'Tidak ada adegan disetujui yang perlu dibuka.');
+        Http::redirect("/projects/$uuid/storyboard");
+    }
+
     public function rebuild(string $uuid, string $id): void
     {
         $p = $this->writable($uuid);
@@ -363,7 +380,7 @@ final class SceneController
     private function rebuildPrompts(array $p, int $sceneId): void
     {
         $s = Scene::find($sceneId, (int) $p['id']);
-        $assets = Scene::assets($s);
+        $assets = \App\Services\AiProduction::aiAssets($s);
         Database::update('scenes', [
             'image_prompt' => ScenePrompt::image($p, $s, $assets),
             'video_prompt' => ScenePrompt::video($p, $s, $assets),

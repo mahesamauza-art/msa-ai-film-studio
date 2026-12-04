@@ -65,6 +65,10 @@ final class AiProduction
         $urls = [];
         $legend = [];
         $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
+        if ($m = self::masterImage($scene)) {
+            $urls[] = AIport::uploadImage($m[0], $m[1]);
+            $legend[] = 'Gambar referensi 1 = MASTER RUANGAN (gambar adegan ' . $m[2] . ')';
+        }
         // Karakter dulu, lalu lokasi, lalu properti — urutan sama dengan keterangan di prompt
         foreach (['character', 'location', 'prop'] as $type) {
             foreach (self::aiAssets($scene)[$type] ?? [] as $a) {
@@ -82,6 +86,44 @@ final class AiProduction
         return $urls;
     }
 
+    /** Adegan yang gambarnya jadi MASTER RUANGAN (contoh tata letak untuk semua adegan lain). */
+    public static function masterSceneId(int $projectId): int
+    {
+        return (int) Setting::get('ai_master_p' . $projectId, '0');
+    }
+
+    public static function setMasterScene(int $projectId, int $sceneId): void
+    {
+        Setting::set('ai_master_p' . $projectId, (string) max(0, $sceneId));
+    }
+
+    /** Gambar master ruangan [path, mime, nomor adegan] — bukan untuk adegan master itu sendiri. */
+    public static function masterImage(array $scene): ?array
+    {
+        $mid = self::masterSceneId((int) $scene['project_id']);
+        if (!$mid || $mid === (int) $scene['id']) {
+            return null;
+        }
+        $m = Database::one('SELECT s.*, p.uuid FROM scenes s JOIN projects p ON p.id = s.project_id WHERE s.id = ? AND s.project_id = ?', [$mid, $scene['project_id']]);
+        if (!$m || !$m['image_id']) {
+            return null;
+        }
+        $img = self::sceneImagePath(['uuid' => $m['uuid']], $m);
+        return $img ? [$img[0], $img[1], (int) $m['scene_number']] : null;
+    }
+
+    /** Tokoh/properti yang selalu ada di setiap adegan: [asset_id => keadaan bila tidak disebut]. */
+    public static function alwaysMap(int $projectId): array
+    {
+        $m = json_decode(Setting::get('ai_always_p' . $projectId, '{}'), true);
+        return is_array($m) ? array_map('strval', $m) : [];
+    }
+
+    public static function setAlwaysMap(int $projectId, array $map): void
+    {
+        Setting::set('ai_always_p' . $projectId, json_encode($map, JSON_UNESCAPED_UNICODE));
+    }
+
     /** Mode "hanya karakter": lokasi & properti tidak dikirim ke AI (latar bebas sesuai judul adegan). */
     public static function charsOnly(int $projectId): bool
     {
@@ -97,6 +139,26 @@ final class AiProduction
     public static function aiAssets(array $scene): array
     {
         $a = Scene::assets($scene);
+        // Tokoh & properti "selalu ada" (mis. Cucung tidur di samping Mikwo, lampu gantung)
+        $always = self::alwaysMap((int) $scene['project_id']);
+        if ($always) {
+            $have = [];
+            foreach ($a as $list) {
+                foreach ($list as $x) {
+                    $have[(int) $x['id']] = true;
+                }
+            }
+            foreach ($always as $id => $note) {
+                if (!isset($have[(int) $id]) && ($x = Asset::find((int) $id)) && !$x['archived_at'] && $x['type'] !== 'location') {
+                    $a[$x['type']][] = $x;
+                }
+            }
+            foreach ($a as $t => $list) {
+                foreach ($list as $i => $x) {
+                    $a[$t][$i]['always_note'] = $always[(int) $x['id']] ?? '';
+                }
+            }
+        }
         // Tokoh yang beraksi (disebut lebih dulu di "Yang terlihat") dikirim & dijelaskan lebih dulu
         $a['character'] = ScenePrompt::orderCast($a['character'], (string) ($scene['visual_description'] ?? ''));
         if (self::charsOnly((int) $scene['project_id'])) {
@@ -146,6 +208,10 @@ final class AiProduction
         $refs = [];
         $legend = [];
         $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
+        if ($m = self::masterImage($scene)) {
+            $refs[] = [$m[1], $m[0]];
+            $legend[] = 'Gambar referensi 1 = MASTER RUANGAN (gambar adegan ' . $m[2] . ')';
+        }
         $assets = self::aiAssets($scene);
         foreach (['character', 'location', 'prop'] as $type) {
             foreach ($assets[$type] ?? [] as $a) {
@@ -296,9 +362,15 @@ final class AiProduction
     {
         $chars = array_map(fn($a) => mb_strtoupper($a['name']) . ($a['summary'] ? ' (' . rtrim(mb_substr(trim($a['summary']), 0, 80), '. ') . ')' : ''), self::aiAssets($scene)['character'] ?? []);
         $out = [];
+        $hasMaster = $legend && str_contains($legend[0], 'MASTER RUANGAN');
+        if ($hasMaster) {
+            $out[] = 'MASTER RUANGAN (paling penting): gambar referensi 1 = ruangan & sudut kamera yang SAMA. Tiru persis posisi ranjang/kasur, kelambu, jendela, lemari, jam, lampu, tikar, dan pencahayaan; jangan pindah/tambah/hapus perabot. Yang berubah hanya pose, aksi, ekspresi tokoh (dan langit di jendela sesuai jam).';
+        }
         if ($legend) {
             $out[] = 'KETERANGAN GAMBAR REFERENSI: ' . implode('; ', $legend) . '. Tiru wajah, rambut, pakaian, dan bentuk persis dari referensinya masing-masing.';
-            $out[] = 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar sesuai judul adegan (bukan latar polos).';
+            $out[] = $hasMaster
+                ? 'Referensi karakter/properti adalah lembar desain — pakai hanya untuk desain tokoh & benda, jangan salin pose, latar polos, atau tulisannya. Latar = master ruangan.'
+                : 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar sesuai judul adegan (bukan latar polos).';
         }
         if ($chars) {
             $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';
@@ -306,6 +378,7 @@ final class AiProduction
                 $out[] = 'IKUTI "PEMERAN & AKSI": aksi, pose, ekspresi, dan benda yang dipegang setiap tokoh persis seperti tertulis untuk tokoh itu — jangan dipindah ke tokoh lain.';
             }
         }
+        $out[] = 'JANGAN menambah hewan atau benda lain yang tidak disebut di adegan ini (mis. kucing, teko, senter, korek, obat nyamuk) — kecuali sudah ada di master ruangan. Kelambu tetap tergantung sebagai kelambu, tidak dipakai sebagai selimut.';
         $out[] = 'FORMAT: satu gambar tunggal penuh (satu adegan, satu sudut kamera) — BUKAN kolase, bukan panel komik, bukan grid, bukan character sheet. Gaya gambar sama dengan gambar referensi.';
         return "\n\n" . implode("\n", $out);
     }
