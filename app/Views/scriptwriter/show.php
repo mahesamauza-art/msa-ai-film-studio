@@ -102,7 +102,7 @@ $activeId = $approved[$tab]['id'] ?? null;
                 <div class="rounded-xl border px-4 py-3 text-sm <?= $approved['outline'] ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-200' : 'border-amber-500/30 bg-amber-500/10 text-amber-200' ?>">
                     <?= $approved['outline']
                         ? 'Naskah dibuat dari <b>Outline v' . (int) $approved['outline']['version'] . '</b> (disetujui).'
-                        : 'Belum ada outline yang disetujui. <a class="underline" href="' . url($base . '?tab=outline') . '">Setujui outline</a> dulu.' ?>
+                        : 'Naskah AI dibuat dari outline yang disetujui (<a class="underline" href="' . url($base . '?tab=outline') . '">buka outline</a>) — atau langsung <b>tempel naskah sendiri</b> di bawah.' ?>
                 </div>
             <?php endif; ?>
 
