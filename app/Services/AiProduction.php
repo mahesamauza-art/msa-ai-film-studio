@@ -30,6 +30,12 @@ final class AiProduction
         Setting::set('aiport_budget_p' . $projectId, (string) max(0, $idr));
     }
 
+    /** Batas anggaran minimal agar perkiraan ini muat (dibulatkan ke atas per Rp 1.000). */
+    public static function budgetNeeded(int $spent, int $total): int
+    {
+        return (int) (ceil(($spent + $total) / 1000) * 1000);
+    }
+
     /** Biaya terpakai: biaya asli bila sudah diketahui, estimasi untuk job yang masih berjalan. */
     public static function spent(int $projectId): int
     {
@@ -91,6 +97,8 @@ final class AiProduction
     public static function aiAssets(array $scene): array
     {
         $a = Scene::assets($scene);
+        // Tokoh yang beraksi (disebut lebih dulu di "Yang terlihat") dikirim & dijelaskan lebih dulu
+        $a['character'] = ScenePrompt::orderCast($a['character'], (string) ($scene['visual_description'] ?? ''));
         if (self::charsOnly((int) $scene['project_id'])) {
             $a['location'] = [];
             $a['prop'] = [];
@@ -101,21 +109,25 @@ final class AiProduction
     /** Batas panjang prompt yang dikirim ke penyedia AI (prompt kepanjangan → "Provider failed"). */
     public const MAX_PROMPT = 3800;
 
+    /**
+     * Prompt selalu disusun ulang dari data terbaru (adegan + aset) saat dikirim ke AI,
+     * agar perbaikan konsistensi berlaku juga untuk adegan lama tanpa klik "Susun ulang".
+     */
     public static function imagePrompt(array $project, array $scene, array $legend): string
     {
         $stored = (string) ($scene['image_prompt'] ?? '');
-        $base = self::charsOnly((int) $project['id']) || $stored === '' || mb_strlen($stored) > 2800
+        $base = ScenePrompt::isAuto($stored, 'image') || self::charsOnly((int) $project['id'])
             ? ScenePrompt::compact(fn() => ScenePrompt::image($project, $scene, self::aiAssets($scene)))
-            : $stored;
+            : $stored; // prompt tulisan Owner dipakai apa adanya
         return self::fit($base, self::castRules($scene, $legend));
     }
 
     public static function videoPrompt(array $project, array $scene): string
     {
         $stored = (string) ($scene['video_prompt'] ?? '');
-        return self::charsOnly((int) $project['id']) || $stored === '' || mb_strlen($stored) > 2800
+        return ScenePrompt::isAuto($stored, 'video') || self::charsOnly((int) $project['id'])
             ? ScenePrompt::compact(fn() => ScenePrompt::video($project, $scene, self::aiAssets($scene)))
-            : $stored;
+            : Asset::clip($stored, 3000);
     }
 
     /** Gabung prompt + aturan; potong bagian prompt bila total melebihi batas (aturan selalu utuh). */
@@ -282,7 +294,7 @@ final class AiProduction
     /** Aturan tambahan agar model tidak menggandakan/menukar tokoh. */
     public static function castRules(array $scene, array $legend): string
     {
-        $chars = array_map(fn($a) => mb_strtoupper($a['name']) . ($a['summary'] ? ' (' . rtrim(mb_substr(trim($a['summary']), 0, 80), '. ') . ')' : ''), Scene::assets($scene)['character'] ?? []);
+        $chars = array_map(fn($a) => mb_strtoupper($a['name']) . ($a['summary'] ? ' (' . rtrim(mb_substr(trim($a['summary']), 0, 80), '. ') . ')' : ''), self::aiAssets($scene)['character'] ?? []);
         $out = [];
         if ($legend) {
             $out[] = 'KETERANGAN GAMBAR REFERENSI: ' . implode('; ', $legend) . '. Tiru wajah, rambut, pakaian, dan bentuk persis dari referensinya masing-masing.';
@@ -290,6 +302,9 @@ final class AiProduction
         }
         if ($chars) {
             $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';
+            if (count($chars) > 1) {
+                $out[] = 'IKUTI "PEMERAN & AKSI": aksi, pose, ekspresi, dan benda yang dipegang setiap tokoh persis seperti tertulis untuk tokoh itu — jangan dipindah ke tokoh lain.';
+            }
         }
         $out[] = 'FORMAT: satu gambar tunggal penuh (satu adegan, satu sudut kamera) — BUKAN kolase, bukan panel komik, bukan grid, bukan character sheet. Gaya gambar sama dengan gambar referensi.';
         return "\n\n" . implode("\n", $out);

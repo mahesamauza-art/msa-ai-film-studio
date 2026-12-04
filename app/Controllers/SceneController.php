@@ -137,6 +137,22 @@ final class SceneController
     {
         $p = $this->project($uuid);
         $s = $this->scene($p, $id);
+        if (Scene::editable($s) && !$p['archived_at']) {
+            // Prompt selalu mengikuti data terbaru (pemeran & aksi, aturan properti)
+            $assets = \App\Services\AiProduction::aiAssets($s);
+            $img = ScenePrompt::image($p, $s, $assets);
+            $vid = ScenePrompt::video($p, $s, $assets);
+            $upd = [];
+            if (ScenePrompt::isAuto((string) $s['image_prompt'], 'image') && $img !== $s['image_prompt']) {
+                $upd['image_prompt'] = $s['image_prompt'] = $img;
+            }
+            if (ScenePrompt::isAuto((string) $s['video_prompt'], 'video') && $vid !== $s['video_prompt']) {
+                $upd['video_prompt'] = $s['video_prompt'] = $vid;
+            }
+            if ($upd) {
+                Database::update('scenes', $upd, 'id = ?', [$s['id']]);
+            }
+        }
         $all = Scene::forProject((int) $p['id']);
         $idx = array_search((int) $s['id'], array_map(fn($x) => (int) $x['id'], $all), true);
         View::render('scenes/show', [

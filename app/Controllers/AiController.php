@@ -101,6 +101,13 @@ final class AiController
         }
         $budget = AiProduction::budget((int) $p['id']);
         $spent = AiProduction::spent((int) $p['id']);
+        // Sekali klik: Owner menyetujui biaya + kenaikan batas yang tertulis di halaman persetujuan
+        $raise = (int) Http::input('raise_budget');
+        if ($raise > 0 && ($budget <= 0 || $spent + $total > $budget) && $raise === AiProduction::budgetNeeded($spent, $total)) {
+            AiProduction::setBudget((int) $p['id'], min($raise, 100000000));
+            Audit::log('ai_budget_set', 'project', (int) $p['id'], ['budget_idr' => $raise, 'via' => 'confirm']);
+            $budget = $raise;
+        }
         if ($budget <= 0) {
             Flash::set('error', 'Atur batas anggaran AI proyek ini terlebih dahulu.');
             Http::redirect($back);

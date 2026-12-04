@@ -2,7 +2,9 @@
 $rp = fn(int $v) => 'Rp ' . number_format($v, 0, ',', '.');
 $base = '/projects/' . $p['uuid'];
 $remaining = $budget - $spent;
-$blocked = !$configured || !$items || $budget <= 0 || $total > $remaining || ($balance !== null && $balance < $total);
+// Sekali klik: bila anggaran kurang, persetujuan biaya sekaligus menaikkan batas ke (terpakai + perkiraan), dibulatkan ke ribuan.
+$raiseTo = ($items && ($budget <= 0 || $total > $remaining)) ? \App\Services\AiProduction::budgetNeeded($spent, $total) : 0;
+$blocked = !$configured || !$items || ($balance !== null && $balance < $total);
 $pname = $provider === 'gemini' ? 'Gemini (Veo)' : 'AIport';
 ?>
 <div class="max-w-2xl space-y-5">
@@ -73,13 +75,14 @@ $pname = $provider === 'gemini' ? 'Gemini (Veo)' : 'AIport';
             <input type="hidden" name="scene" value="<?= e($sceneParam) ?>">
             <input type="hidden" name="regen" value="<?= $regen ? '1' : '' ?>">
             <input type="hidden" name="expected_total" value="<?= (int) $total ?>">
+            <input type="hidden" name="raise_budget" value="<?= (int) $raiseTo ?>">
             <label class="flex items-start gap-2 text-sm text-slate-200">
                 <input type="checkbox" name="agree" value="1" required class="mt-0.5">
-                <span><?php if ($provider === 'gemini'): ?>Saya setuju akun Google saya ditagih sekitar <b><?= $rp($total) ?></b> untuk <?= count($items) ?> video ini (perkiraan dari tarif USD × kurs).<?php else: ?>Saya setuju saldo AIport dipotong sekitar <b><?= $rp($total) ?></b> untuk <?= count($items) ?> <?= $kind === 'video' ? 'video' : 'gambar' ?> ini. Biaya sebenarnya dicatat dari AIport.<?php endif; ?></span>
+                <span><?php if ($provider === 'gemini'): ?>Saya setuju akun Google saya ditagih sekitar <b><?= $rp($total) ?></b> untuk <?= count($items) ?> video ini (perkiraan dari tarif USD × kurs).<?php else: ?>Saya setuju saldo AIport dipotong sekitar <b><?= $rp($total) ?></b> untuk <?= count($items) ?> <?= $kind === 'video' ? 'video' : 'gambar' ?> ini. Biaya sebenarnya dicatat dari AIport.<?php endif; ?><?php if ($raiseTo): ?> Batas anggaran proyek otomatis dinaikkan ke <b><?= $rp($raiseTo) ?></b>.<?php endif; ?></span>
             </label>
             <button class="btn btn-primary w-full justify-center" <?= $blocked ? 'disabled' : '' ?>>Setuju & buat sekarang</button>
             <?php if ($blocked && $items && $configured): ?>
-                <p class="text-xs text-amber-300"><?= $budget <= 0 ? 'Atur batas anggaran dulu.' : ($total > $remaining ? 'Perkiraan melebihi sisa anggaran — naikkan batas atau kurangi adegan.' : 'Saldo tidak cukup.') ?></p>
+                <p class="text-xs text-amber-300"><?= 'Saldo tidak cukup — isi saldo dulu.' ?></p>
             <?php endif; ?>
             <p class="text-[11px] text-slate-500"><?= $provider === 'gemini' ? 'Tarif Veo dari ai.google.dev/pricing (perkiraan, USD × kurs di API Connections). Veo butuh billing Google aktif — tanpa billing permintaan ditolak (gratis).' : 'Tarif dari aiport.id/pricing (2 Des 2026) — perkiraan; tagihan asli bisa sedikit berbeda.' ?></p>
         </form>

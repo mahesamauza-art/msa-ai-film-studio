@@ -26,10 +26,103 @@ final class ScenePrompt
         return (string) $fn();
     }
 
+    /** Prompt ini buatan otomatis (boleh disusun ulang), bukan tulisan tangan Owner? */
+    public static function isAuto(string $prompt, string $kind): bool
+    {
+        $prompt = ltrim($prompt);
+        return $prompt === '' || str_starts_with($prompt, $kind === 'image' ? 'Gambar diam (still frame)' : 'Video ');
+    }
+
+    /** Kalimat-kalimat "Yang terlihat" dipecah per kalimat. */
+    private static function sentences(string $text): array
+    {
+        $parts = preg_split('/(?<=[.!?])\s+/u', trim($text)) ?: [];
+        return array_values(array_filter(array_map('trim', $parts), fn($x) => $x !== ''));
+    }
+
+    /** Posisi pertama nama tokoh di teks (untuk urutan: yang beraksi lebih dulu). */
+    private static function firstPos(string $name, string $text): int
+    {
+        $pos = mb_stripos($text, trim($name));
+        return $pos === false ? PHP_INT_MAX : $pos;
+    }
+
+    /** Karakter diurutkan: yang paling awal disebut di "Yang terlihat" lebih dulu. */
+    public static function orderCast(array $chars, string $visual): array
+    {
+        usort($chars, fn($a, $b) => self::firstPos($a['name'], $visual) <=> self::firstPos($b['name'], $visual));
+        return $chars;
+    }
+
+    /** Ciri visual singkat seorang tokoh (untuk membedakan tokoh; tanpa "peran"/"sifat"). */
+    public static function castTag(array $a): string
+    {
+        $sum = trim((string) $a['summary']);
+        if ($sum === '') {
+            $sum = trim(($a['attr']['visual_age'] ?? '') . ' ' . ($a['attr']['outfit'] ?? ''));
+        }
+        return Asset::clip(rtrim($sum, '. '), 120);
+    }
+
+    /**
+     * PEMERAN & AKSI: siapa melakukan apa. Mencegah AI menukar aksi antar tokoh
+     * (mis. Cucung yang memegang HP padahal naskah: Mikwo).
+     */
+    public static function castBlock(array $s, array $chars): string
+    {
+        if (!$chars) {
+            return '';
+        }
+        $visual = trim((string) $s['visual_description']);
+        $sent = self::sentences($visual);
+        $dlg = json_decode((string) ($s['dialogue'] ?? ''), true) ?: [];
+        $speakers = array_map(fn($d) => mb_strtolower((string) ($d['speaker'] ?? '')), $dlg);
+        // Setiap kalimat milik tokoh yang PERTAMA disebut di kalimat itu (pelaku), mis.
+        // "Tangan Mikwo ... sambil melirik Cucung" → aksi Mikwo, bukan Cucung.
+        $own = [];
+        foreach ($sent as $x) {
+            $best = null;
+            $bestPos = PHP_INT_MAX;
+            foreach ($chars as $a) {
+                $pos = self::firstPos($a['name'], $x);
+                if ($pos < $bestPos) {
+                    $bestPos = $pos;
+                    $best = (int) $a['id'];
+                }
+            }
+            if ($best !== null) {
+                $own[$best][] = $x;
+            }
+        }
+        $out = ['PEMERAN & AKSI (wajib diikuti, jangan ditukar):'];
+        foreach (self::orderCast($chars, $visual) as $a) {
+            $name = mb_strtoupper($a['name']);
+            $mine = $own[(int) $a['id']] ?? [];
+            $act = $mine ? implode(' ', $mine) : (in_array(mb_strtolower($a['name']), $speakers, true) ? 'sedang berbicara.' : 'tidak melakukan aksi; tetap diam di posisinya.');
+            $out[] = '- ' . $name . ' = ' . self::castTag($a) . '. Yang dilakukan ' . $name . ': ' . Asset::clip($act, 420);
+        }
+        if (count($chars) > 1) {
+            $names = implode(', ', array_map(fn($a) => mb_strtoupper($a['name']), $chars));
+            $out[] = 'Setiap aksi hanya dilakukan oleh tokoh yang namanya disebut pada aksi itu. Jangan menukar aksi, pose, ekspresi, atau benda yang dipegang antar tokoh (' . $names . ').';
+        }
+        return implode("\n", $out);
+    }
+
+    /** Aturan properti: tiap benda satu, di fungsi & posisi aslinya. */
+    public static function propRules(array $props): string
+    {
+        if (!$props) {
+            return '';
+        }
+        $fn = array_map(fn($a) => mb_strtoupper($a['name']) . ' tetap sebagai ' . mb_strtolower(trim((string) ($a['attr']['category'] ?? '')) ?: 'benda itu sendiri'), $props);
+        return 'ATURAN PROPERTI: setiap properti muncul paling banyak SATU kali, dengan bentuk, warna, fungsi, dan posisi aslinya — tidak boleh dipakai sebagai benda lain (mis. tikar tetap alas lantai, bukan selimut atau sprei; lampu gantung tetap tergantung, tidak digandakan). '
+            . implode('; ', $fn) . '. Benda yang tidak ada di daftar ini digambar sederhana dan berbeda dari properti di atas.';
+    }
+
     private static function assetBlock(array $assets): string
     {
         $out = [];
-        $limits = ['character' => [160, 650], 'location' => [120, 380], 'prop' => [80, 200]];
+        $limits = ['character' => [120, 480], 'location' => [110, 320], 'prop' => [70, 170]];
         foreach (['character' => 'KARAKTER TETAP', 'location' => 'LOKASI TETAP', 'prop' => 'PROPERTI TETAP'] as $t => $label) {
             if (!$assets[$t]) {
                 continue;
@@ -40,7 +133,7 @@ final class ScenePrompt
             }
             $out[] = $label . ':';
             foreach ($list as $a) {
-                $out[] = '- ' . (self::$compact ? Asset::promptBlock($a, $limits[$t][0], $limits[$t][1]) : Asset::promptBlock($a));
+                $out[] = '- ' . (self::$compact ? Asset::promptBlock($a, $limits[$t][0], $limits[$t][1], true) : Asset::promptBlock($a, 0, 0, true));
             }
         }
         return implode("\n", $out);
@@ -79,12 +172,24 @@ final class ScenePrompt
 
     public static function image(array $p, array $s, array $assets): string
     {
+        $assets['character'] = self::orderCast($assets['character'] ?? [], (string) $s['visual_description']);
+        if (!empty($assets['prop'])) {
+            $assets['prop'] = self::dedupe($assets['prop']);
+        }
         $lines = [
             'Gambar diam (still frame) untuk film. Gaya: ' . self::style($p) . ' Rasio ' . $p['aspect_ratio'] . '.',
             '',
             'ADEGAN ' . (int) $s['scene_number'] . ' — ' . ($s['heading'] ?: $s['title']),
             'Yang terlihat: ' . trim((string) $s['visual_description']),
         ];
+        $cast = self::castBlock($s, $assets['character'] ?? []);
+        if ($cast !== '') {
+            $lines[] = $cast;
+        }
+        $rules = self::propRules($assets['prop'] ?? []);
+        if ($rules !== '') {
+            $lines[] = $rules;
+        }
         if ($s['camera']) {
             $lines[] = 'Komposisi/kamera: ' . $s['camera'];
         }
@@ -103,12 +208,24 @@ final class ScenePrompt
 
     public static function video(array $p, array $s, array $assets): string
     {
+        $assets['character'] = self::orderCast($assets['character'] ?? [], (string) $s['visual_description']);
+        if (!empty($assets['prop'])) {
+            $assets['prop'] = self::dedupe($assets['prop']);
+        }
         $lines = [
             'Video ' . (int) $s['duration_sec'] . ' detik, rasio ' . $p['aspect_ratio'] . '. Gaya: ' . self::style($p),
             'Gunakan gambar referensi ADEGAN ' . (int) $s['scene_number'] . ' sebagai frame awal; pertahankan tampilan tokoh, ruangan, dan properti persis sama.',
             '',
             'Aksi: ' . trim((string) ($s['character_action'] ?: $s['visual_description'])),
         ];
+        $cast = self::castBlock($s, $assets['character'] ?? []);
+        if ($cast !== '') {
+            $lines[] = $cast;
+        }
+        $rules = self::propRules($assets['prop'] ?? []);
+        if ($rules !== '') {
+            $lines[] = $rules;
+        }
         if ($s['camera']) {
             $lines[] = 'Gerakan kamera: ' . $s['camera'];
         }

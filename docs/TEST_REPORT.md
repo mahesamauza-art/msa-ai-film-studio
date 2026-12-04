@@ -207,3 +207,17 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 123 | Isian AI dari foto dibatasi 300 karakter per kolom | ✅ |
 | 124 | Panduan menandai properti kembar | ✅ |
 
+
+## v0.10.8 — Konsistensi pemeran & properti, persetujuan sekali klik
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 125 | Temuan di server Owner (film "Mikwo Begadang Nonton Dracin"): 8 dari 14 gambar menukar aksi Mikwo ↔ Cucung; tikar dipakai sebagai selimut; lampu minyak digandakan | ✅ ditemukan |
+| 126 | Penyebab: karakter diurutkan abjad (CUCUNG dulu) + kolom "peran: Tokoh utama" ikut ke prompt → AI memberi aksi ke Cucung | ✅ |
+| 127 | Blok baru "PEMERAN & AKSI": tiap kalimat "Yang terlihat" diberikan ke tokoh yang pertama disebut (pelaku); "Tangan Mikwo … melirik Cucung" → aksi Mikwo | ✅ |
+| 128 | Tokoh pelaku dikirim & dijelaskan lebih dulu (teks dan urutan gambar referensi) | ✅ |
+| 129 | Kolom bukan-tampilan (peran, sifat) tidak dikirim ke AI gambar/video | ✅ |
+| 130 | "ATURAN PROPERTI": tiap properti satu kali, fungsi & posisi asli (tikar tetap alas lantai) — diletakkan di awal agar tidak terpotong | ✅ |
+| 131 | Deskripsi aset dipotong per kolom utuh (tidak lagi "bahan &.") | ✅ |
+| 132 | Prompt otomatis selalu disusun ulang saat dikirim & saat halaman adegan dibuka; prompt tulisan Owner tetap dipakai apa adanya | ✅ |
+| 133 | Halaman persetujuan: bila anggaran kurang, centang persetujuan sekaligus menaikkan batas ke terpakai + perkiraan (dibulatkan ribuan) — satu tombol | ✅ |

@@ -27,9 +27,7 @@ final class FlowController
         $p = $this->project($uuid);
         $scenes = Scene::forProject((int) $p['id']);
         foreach ($scenes as &$s) {
-            $s['flow_prompt'] = AiProduction::charsOnly((int) $p['id']) || !$s['video_prompt']
-                ? ScenePrompt::video($p, $s, AiProduction::aiAssets($s))
-                : $s['video_prompt'];
+            $s['flow_prompt'] = AiProduction::videoPrompt($p, $s);
         }
         unset($s);
         View::render('flow/show', [

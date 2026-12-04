@@ -206,22 +206,31 @@ final class Asset
     }
 
     /** $field = batas per kolom, $total = batas seluruh blok (0 = tanpa batas). */
-    public static function promptBlock(array $a, int $field = 0, int $total = 0): string
+    /** Field yang bukan tampilan (tidak dikirim ke AI gambar/video bila $visualOnly). */
+    public const NON_VISUAL = ['voice_notes', 'role', 'personality'];
+
+    public static function promptBlock(array $a, int $field = 0, int $total = 0, bool $visualOnly = false): string
     {
         $cfg = self::TYPES[$a['type']];
-        $parts = [];
-        foreach ($cfg['fields'] as $k => [$label]) {
-            if ($k === 'voice_notes' || empty($a['attr'][$k])) {
-                continue;
-            }
-            $v = preg_replace('/\s+/u', ' ', $a['attr'][$k]);
-            $parts[] = mb_strtolower($label) . ': ' . ($field ? self::clip($v, $field) : $v);
-        }
         $head = mb_strtoupper($a['name']) . ' (' . mb_strtolower($cfg['label']) . ($a['is_locked'] ? ' tetap — jangan diubah' : '') . ')';
-        $body = trim(($a['summary'] ? rtrim(preg_replace('/\s+/u', ' ', $a['summary']), '. ') . '. ' : '') . implode('; ', $parts));
+        $body = $a['summary'] ? rtrim(preg_replace('/\s+/u', ' ', $a['summary']), '. ') . '.' : '';
         if ($total && mb_strlen($body) > $total) {
             $body = self::clip($body, $total);
         }
+        $parts = [];
+        foreach ($cfg['fields'] as $k => [$label]) {
+            if ($k === 'voice_notes' || ($visualOnly && in_array($k, self::NON_VISUAL, true)) || empty($a['attr'][$k])) {
+                continue;
+            }
+            $v = preg_replace('/\s+/u', ' ', $a['attr'][$k]);
+            $piece = mb_strtolower($label) . ': ' . rtrim($field ? self::clip($v, $field) : $v, '. ');
+            // Tambahkan field utuh selama muat; jangan memotong di tengah label (mis. "bahan &.")
+            if ($total && mb_strlen($body . ' ' . implode('; ', array_merge($parts, [$piece]))) > $total) {
+                break;
+            }
+            $parts[] = $piece;
+        }
+        $body = trim($body . ($parts ? ' ' . implode('; ', $parts) : ''));
         return $body === '' ? $head . '.' : $head . ': ' . rtrim($body, '; .') . '.';
     }
 }
