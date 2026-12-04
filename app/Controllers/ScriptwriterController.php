@@ -218,6 +218,24 @@ final class ScriptwriterController
         Http::redirect("/projects/$uuid/script?tab={$s['kind']}&v={$s['id']}");
     }
 
+    /** Naskah/outline ditulis atau ditempel sendiri (tanpa AI) → versi baru (draft). */
+    public function manual(string $uuid, string $kind): void
+    {
+        $p = $this->writable($uuid);
+        if (!in_array($kind, ['outline', 'script'], true)) {
+            $this->back($p, 'outline', 'Jenis tidak valid.');
+        }
+        $content = mb_substr(trim(str_replace("\r\n", "\n", (string) ($_POST['content'] ?? ''))), 0, 200000);
+        if ($content === '') {
+            $this->back($p, $kind, 'Isi tidak boleh kosong.');
+        }
+        $id = Script::create((int) $p['id'], $kind, $content, ['source' => 'manual', 'created_by' => Auth::id()]);
+        Audit::log('script_edited', 'project', (int) $p['id'], ['kind' => $kind, 'to' => $id, 'manual' => true]);
+        $n = $kind === 'script' ? count(\App\Services\ScriptParser::parse($content)) : 0;
+        Flash::set('success', 'Disimpan sebagai versi baru (draft).' . ($kind === 'script' ? " Terbaca $n adegan. Periksa, lalu Setujui." : ''));
+        Http::redirect("/projects/$uuid/script?tab=$kind&v=$id");
+    }
+
     public function approve(string $uuid, string $id): void
     {
         $p = $this->writable($uuid);

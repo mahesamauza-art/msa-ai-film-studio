@@ -55,6 +55,7 @@ $r->get('/projects/{uuid}/script', [ScriptwriterController::class, 'show']);
 $r->post('/projects/{uuid}/script/idea', [ScriptwriterController::class, 'generateIdea']);
 $r->post('/projects/{uuid}/script/idea/{id}/apply', [ScriptwriterController::class, 'applyIdea']);
 $r->post('/projects/{uuid}/script/{kind}/generate', [ScriptwriterController::class, 'generate']);
+$r->post('/projects/{uuid}/script/{kind:outline|script}/manual', [ScriptwriterController::class, 'manual']);
 $r->post('/projects/{uuid}/script/{id}/revise', [ScriptwriterController::class, 'revise']);
 $r->post('/projects/{uuid}/script/{id}/save', [ScriptwriterController::class, 'save']);
 $r->post('/projects/{uuid}/script/{id}/approve', [ScriptwriterController::class, 'approve']);

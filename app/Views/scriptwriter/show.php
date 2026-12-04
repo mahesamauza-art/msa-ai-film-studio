@@ -155,6 +155,20 @@ $activeId = $approved[$tab]['id'] ?? null;
                 </section>
             <?php endif; ?>
 
+            <?php if (!$readonly && in_array($tab, ['outline', 'script'], true)): ?>
+                <details class="card p-5" <?= (!$sel && $tab === 'script' && !$approved['outline']) ? 'open' : '' ?>>
+                    <summary class="cursor-pointer section-title">📋 Tempel <?= $tab === 'script' ? 'naskah' : 'outline' ?> sendiri (tanpa AI)</summary>
+                    <form method="post" action="<?= url($base . '/' . $tab . '/manual') ?>" class="space-y-3 mt-3">
+                        <?= csrf_field() ?>
+                        <?php if ($tab === 'script'): ?>
+                            <p class="text-xs text-slate-500">Format: <code>ADEGAN 1 — INT. KAMAR RAKIT — MALAM (8 detik)</code>, lalu <code>[VISUAL] …</code> <code>[KAMERA] …</code> <code>[SUARA] …</code>, dan dialog <code>MIKWO (kaget): "…"</code>. Dialog disalin persis.</p>
+                        <?php endif; ?>
+                        <textarea class="input min-h-60 font-mono text-xs" name="content" required maxlength="200000"></textarea>
+                        <button class="btn btn-secondary">Simpan sebagai versi baru</button>
+                    </form>
+                </details>
+            <?php endif; ?>
+
             <?php if (!$readonly && ($tab === 'outline' || $approved['outline'])): ?>
                 <section class="card p-5">
                     <h2 class="section-title mb-1"><?= $sel ? 'Buat versi baru dengan AI' : 'Buat ' . e(strtolower(Script::KINDS[$tab])) . ' dengan AI' ?></h2>
