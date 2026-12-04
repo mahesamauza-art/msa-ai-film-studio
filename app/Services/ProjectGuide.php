@@ -108,6 +108,18 @@ final class ProjectGuide
                 }
             }
         }
+        // 3b. Properti kembar (mis. "HP merah marun" & "HP modern warna merah marun")
+        $words = fn($n) => array_values(array_filter(preg_split('/[^a-z0-9]+/', mb_strtolower($n)), fn($w) => mb_strlen($w) > 2));
+        $props = $assets['prop'] ?? [];
+        for ($i = 0; $i < count($props); $i++) {
+            for ($j = $i + 1; $j < count($props); $j++) {
+                $a = $words($props[$i]['name']);
+                $b = $words($props[$j]['name']);
+                if ($a && $b && (!array_diff($a, $b) || !array_diff($b, $a))) {
+                    $issues[] = ['mid', 'Properti "' . $props[$i]['name'] . '" dan "' . $props[$j]['name'] . '" sepertinya benda yang sama — lepas salah satu dari proyek agar tidak dobel.', $base . '#aset', 'Atur properti'];
+                }
+            }
+        }
         // 4. Adegan: pembicara tidak dicentang / tanpa lokasi
         $charOnly = AiProduction::charsOnly((int) $p['id']);
         $missingCast = $missingLoc = [];

@@ -193,7 +193,20 @@ final class Asset
      * Blok deskripsi tetap untuk disuntikkan ke prompt gambar/video (PHASE 4/6).
      * Ditulis apa adanya dari data aset — tidak pernah diringkas atau diubah AI.
      */
-    public static function promptBlock(array $a): string
+    /** Potong teks di batas kata (untuk prompt ringkas). */
+    public static function clip(string $t, int $max): string
+    {
+        $t = trim(preg_replace('/\s+/u', ' ', $t));
+        if (mb_strlen($t) <= $max) {
+            return $t;
+        }
+        $cut = mb_substr($t, 0, $max);
+        $sp = mb_strrpos($cut, ' ');
+        return rtrim($sp > $max * 0.6 ? mb_substr($cut, 0, $sp) : $cut, ' ,;.');
+    }
+
+    /** $field = batas per kolom, $total = batas seluruh blok (0 = tanpa batas). */
+    public static function promptBlock(array $a, int $field = 0, int $total = 0): string
     {
         $cfg = self::TYPES[$a['type']];
         $parts = [];
@@ -201,10 +214,14 @@ final class Asset
             if ($k === 'voice_notes' || empty($a['attr'][$k])) {
                 continue;
             }
-            $parts[] = mb_strtolower($label) . ': ' . preg_replace('/\s+/u', ' ', $a['attr'][$k]);
+            $v = preg_replace('/\s+/u', ' ', $a['attr'][$k]);
+            $parts[] = mb_strtolower($label) . ': ' . ($field ? self::clip($v, $field) : $v);
         }
         $head = mb_strtoupper($a['name']) . ' (' . mb_strtolower($cfg['label']) . ($a['is_locked'] ? ' tetap — jangan diubah' : '') . ')';
         $body = trim(($a['summary'] ? rtrim(preg_replace('/\s+/u', ' ', $a['summary']), '. ') . '. ' : '') . implode('; ', $parts));
+        if ($total && mb_strlen($body) > $total) {
+            $body = self::clip($body, $total);
+        }
         return $body === '' ? $head . '.' : $head . ': ' . rtrim($body, '; .') . '.';
     }
 }

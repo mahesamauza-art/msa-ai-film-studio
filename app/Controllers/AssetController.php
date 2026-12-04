@@ -269,7 +269,7 @@ final class AssetController
         foreach (Asset::TYPES[$type]['fields'] as $k => $_) {
             $v = trim((string) ($r['data'][$k] ?? ''));
             if ($v !== '' && ($overwrite || empty($attr[$k]))) {
-                $attr[$k] = mb_substr($v, 0, 2000);
+                $attr[$k] = \App\Models\Asset::clip($v, 300); // cegah deskripsi AI yang kepanjangan
                 $filled++;
             }
         }

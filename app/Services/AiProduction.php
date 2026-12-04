@@ -98,12 +98,34 @@ final class AiProduction
         return $a;
     }
 
+    /** Batas panjang prompt yang dikirim ke penyedia AI (prompt kepanjangan → "Provider failed"). */
+    public const MAX_PROMPT = 3800;
+
     public static function imagePrompt(array $project, array $scene, array $legend): string
     {
-        $base = self::charsOnly((int) $project['id']) || !$scene['image_prompt']
-            ? ScenePrompt::image($project, $scene, self::aiAssets($scene))
-            : $scene['image_prompt'];
-        return $base . self::castRules($scene, $legend);
+        $stored = (string) ($scene['image_prompt'] ?? '');
+        $base = self::charsOnly((int) $project['id']) || $stored === '' || mb_strlen($stored) > 2800
+            ? ScenePrompt::compact(fn() => ScenePrompt::image($project, $scene, self::aiAssets($scene)))
+            : $stored;
+        return self::fit($base, self::castRules($scene, $legend));
+    }
+
+    public static function videoPrompt(array $project, array $scene): string
+    {
+        $stored = (string) ($scene['video_prompt'] ?? '');
+        return self::charsOnly((int) $project['id']) || $stored === '' || mb_strlen($stored) > 2800
+            ? ScenePrompt::compact(fn() => ScenePrompt::video($project, $scene, self::aiAssets($scene)))
+            : $stored;
+    }
+
+    /** Gabung prompt + aturan; potong bagian prompt bila total melebihi batas (aturan selalu utuh). */
+    public static function fit(string $base, string $rules, int $max = self::MAX_PROMPT): string
+    {
+        $room = $max - mb_strlen($rules);
+        if (mb_strlen($base) > $room) {
+            $base = Asset::clip($base, max(800, $room));
+        }
+        return $base . $rules;
     }
 
     /** Foto aset lokal (untuk Gemini): [[mime, path], ...] + keterangan, urutan karakter → lokasi → properti. */
@@ -137,9 +159,7 @@ final class AiProduction
             throw new GeminiException('Adegan ini belum punya gambar. Buat/unggah gambar dulu.');
         }
         $seconds = Gemini::videoSeconds((int) $scene['duration_sec']);
-        $prompt = self::charsOnly((int) $project['id']) || !$scene['video_prompt']
-            ? ScenePrompt::video($project, $scene, self::aiAssets($scene))
-            : $scene['video_prompt'];
+        $prompt = self::videoPrompt($project, $scene);
         $prompt = 'Gambar terlampir adalah frame pertama adegan — pertahankan tokoh, wajah, pakaian, dan latarnya persis.' . "\n" . $prompt;
         $op = Gemini::submitVideo($prompt, $img[0], $img[1], $seconds, $project['aspect_ratio'], (int) $project['id']);
         $id = Database::insert('ai_jobs', [
@@ -362,14 +382,12 @@ final class AiProduction
             $sceneUrl = AIport::uploadImage($img[0], $img[1]);
             $legend = [];
             $extra = AIport::videoModel() === 'minimax-h3-multimodal' ? self::assetRefUrls($scene, $legend) : [];
-            $prompt = self::charsOnly((int) $project['id']) || !$scene['video_prompt']
-                ? ScenePrompt::video($project, $scene, self::aiAssets($scene))
-                : $scene['video_prompt'];
+            $prompt = self::videoPrompt($project, $scene);
             if ($extra) {
                 $legend = array_map(fn($l) => preg_replace_callback('/^Gambar referensi (\d+)/', fn($m) => 'Gambar referensi ' . ((int) $m[1] + 1), $l), $legend);
                 array_unshift($legend, 'Gambar referensi 1 = gambar adegan (komposisi & frame awal)');
             }
-            $prompt .= self::castRules($scene, $legend);
+            $prompt = self::fit($prompt, self::castRules($scene, $legend));
             $rid = AIport::submitVideo($prompt, $sceneUrl, $extra, (int) ($p['seconds'] ?? AIport::videoSeconds((int) $scene['duration_sec'])), $project['aspect_ratio']);
             return ['remote_job_id' => $rid];
         } catch (AIportException $e) {

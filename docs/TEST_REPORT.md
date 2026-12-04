@@ -198,3 +198,12 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 119 | "Provider failed" → dikirim ulang otomatis SEKALI dengan unggahan baru → berhasil | ✅ |
 | 120 | Log gagal mencatat jenis, model, dan jumlah referensi | ✅ |
 
+## v0.10.5 — Prompt ringkas (penyebab "Provider failed")
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 121 | Temuan di server Owner: prompt adegan ±7.000 karakter (deskripsi properti dari AI kepanjangan + properti kembar) | ✅ ditemukan |
+| 122 | Prompt kini ringkas: tiap kolom aset dipotong di batas kata, blok per aset dibatasi, properti kembar dibuang; total ke AI maks 3.800 karakter, aturan konsistensi selalu utuh | ✅ |
+| 123 | Isian AI dari foto dibatasi 300 karakter per kolom | ✅ |
+| 124 | Panduan menandai properti kembar | ✅ |
+

@@ -18,19 +18,50 @@ final class ScenePrompt
         return trim($type . '. ' . ($p['visual_style'] ? rtrim($p['visual_style'], '.') . '.' : ''));
     }
 
+    /** Mode ringkas: dipakai saat mengirim ke AI (penyedia gambar menolak prompt yang terlalu panjang). */
+    private static bool $compact = true; // selalu ringkas: prompt panjang ditolak penyedia AI & Flow
+
+    public static function compact(callable $fn): string
+    {
+        return (string) $fn();
+    }
+
     private static function assetBlock(array $assets): string
     {
         $out = [];
+        $limits = ['character' => [160, 650], 'location' => [120, 380], 'prop' => [80, 200]];
         foreach (['character' => 'KARAKTER TETAP', 'location' => 'LOKASI TETAP', 'prop' => 'PROPERTI TETAP'] as $t => $label) {
             if (!$assets[$t]) {
                 continue;
             }
+            $list = $assets[$t];
+            if (self::$compact && $t === 'prop') {
+                $list = self::dedupe($list);
+            }
             $out[] = $label . ':';
-            foreach ($assets[$t] as $a) {
-                $out[] = '- ' . Asset::promptBlock($a);
+            foreach ($list as $a) {
+                $out[] = '- ' . (self::$compact ? Asset::promptBlock($a, $limits[$t][0], $limits[$t][1]) : Asset::promptBlock($a));
             }
         }
         return implode("\n", $out);
+    }
+
+    /** Buang properti kembar (mis. "HP merah marun" & "HP modern warna merah marun"). */
+    private static function dedupe(array $list): array
+    {
+        $norm = fn($n) => array_values(array_filter(preg_split('/[^a-z0-9]+/', mb_strtolower($n)), fn($w) => mb_strlen($w) > 2));
+        $keep = [];
+        foreach ($list as $a) {
+            $w = $norm($a['name']);
+            foreach ($keep as $k) {
+                $kw = $norm($k['name']);
+                if ($w && $kw && (!array_diff($w, $kw) || !array_diff($kw, $w))) {
+                    continue 2;
+                }
+            }
+            $keep[] = $a;
+        }
+        return $keep;
     }
 
     private static function lockedNote(array $assets): string
