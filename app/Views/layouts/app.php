@@ -27,15 +27,21 @@ $user = Auth::user();
         </div>
     </a>
     <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-0.5 text-sm">
-        <?php foreach (Catalog::menu() as $i => [$label, $path, $phase, $iconPath]):
-            $active = is_active_path($path);
-            $ready = $phase <= Catalog::CURRENT_PHASE; ?>
-            <?php if ($i === 3): ?><div class="px-3 pt-4 pb-1 text-[10px] uppercase tracking-widest text-slate-500">Produksi</div><?php endif; ?>
-            <?php if ($i === 15): ?><div class="px-3 pt-4 pb-1 text-[10px] uppercase tracking-widest text-slate-500">Sistem</div><?php endif; ?>
+        <?php
+        // Halaman di dalam proyek (/projects/{uuid}/storyboard dst.) menyalakan menu langkahnya, bukan "Film Saya"
+        $sub = preg_match('#^/projects/[0-9a-f\-]{36}/([a-z\-]+)#', \App\Core\Http::path(), $mm) ? $mm[1] : '';
+        $subMap = ['script' => '/scriptwriter', 'storyboard' => '/storyboard', 'scenes' => '/storyboard', 'images' => '/storyboard', 'ai' => '/storyboard',
+            'flow' => '/flow', 'voice' => '/voice', 'sound' => '/voice', 'editor' => '/editor', 'export' => '/editor'];
+        $subActive = $subMap[$sub] ?? null;
+        foreach (Catalog::menu() as $item):
+            if (is_string($item)): ?>
+                <div class="px-3 pt-4 pb-1 text-[10px] uppercase tracking-widest text-slate-500"><?= e($item) ?></div>
+            <?php continue; endif;
+            [$label, $path, $iconPath, $alt] = $item;
+            $active = $subActive !== null ? $path === $subActive : (is_active_path($path) || (bool) array_filter($alt, fn($x) => is_active_path($x))); ?>
             <a href="<?= url($path) ?>" class="nav-link <?= $active ? 'nav-link-active' : '' ?>">
                 <?= icon($iconPath, 'w-[18px] h-[18px] shrink-0') ?>
                 <span class="flex-1 truncate"><?= e($label) ?></span>
-                <?php if (!$ready): ?><span class="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-slate-500">P<?= $phase ?></span><?php endif; ?>
             </a>
         <?php endforeach; ?>
     </nav>

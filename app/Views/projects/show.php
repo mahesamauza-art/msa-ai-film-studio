@@ -145,8 +145,8 @@ $archived = $p['archived_at'] !== null;
     </div>
 
     <aside class="space-y-6">
-        <section class="card p-5">
-            <h3 class="section-title mb-3">Cover Proyek</h3>
+        <details class="card p-5" <?= $p['cover_path'] ? '' : 'open' ?>>
+            <summary class="cursor-pointer section-title mb-3">Cover proyek</summary>
             <form method="post" enctype="multipart/form-data" action="<?= url('/projects/' . $p['uuid'] . '/cover') ?>" class="space-y-3">
                 <?= csrf_field() ?>
                 <input type="file" name="cover" accept="image/jpeg,image/png,image/webp" required class="file-input" data-preview="#cover-preview">
@@ -154,22 +154,19 @@ $archived = $p['archived_at'] !== null;
                 <p class="text-[11px] text-slate-500">JPG, PNG, atau WEBP · maks <?= (int) $maxImageMb ?> MB. Cover lama tetap disimpan di folder proyek.</p>
                 <button class="btn btn-secondary w-full justify-center text-sm">Unggah Cover</button>
             </form>
-        </section>
+        </details>
 
-        <section class="card p-5 text-sm space-y-2">
-            <h3 class="section-title mb-2">Detail</h3>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Dibuat</span><span><?= e(date('d M Y H:i', strtotime($p['created_at']))) ?></span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">Diperbarui</span><span><?= e(time_ago($p['updated_at'])) ?></span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-500">ID folder</span><code class="text-[11px] text-slate-400 truncate"><?= e($p['uuid']) ?></code></div>
-        </section>
-
-        <section class="card p-5">
-            <h3 class="section-title mb-3">Riwayat</h3>
-            <ul class="space-y-2 text-sm">
-                <?php foreach ($history as $h): ?>
-                    <li><span class="text-slate-300"><?= e(Audit::label($h['action'])) ?></span> <span class="text-[11px] text-slate-500">· <?= e(time_ago($h['created_at'])) ?></span></li>
-                <?php endforeach; ?>
-            </ul>
-        </section>
+        <details class="card p-5 text-sm">
+            <summary class="cursor-pointer section-title">Detail & riwayat</summary>
+            <div class="space-y-2 mt-3">
+                <div class="flex justify-between gap-2"><span class="text-slate-500">Dibuat</span><span><?= e(date('d M Y H:i', strtotime($p['created_at']))) ?></span></div>
+                <div class="flex justify-between gap-2"><span class="text-slate-500">Diperbarui</span><span><?= e(time_ago($p['updated_at'])) ?></span></div>
+                <ul class="space-y-1.5 pt-2 border-t border-white/5">
+                    <?php foreach ($history as $h): ?>
+                        <li><span class="text-slate-300"><?= e(Audit::label($h['action'])) ?></span> <span class="text-[11px] text-slate-500">· <?= e(time_ago($h['created_at'])) ?></span></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </details>
     </aside>
 </div>

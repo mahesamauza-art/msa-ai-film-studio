@@ -54,25 +54,32 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
                     <span class="text-slate-500">Anggaran AI: Rp <?= number_format($aiSpent, 0, ',', '.') ?> / <?= $aiBudget > 0 ? 'Rp ' . number_format($aiBudget, 0, ',', '.') : 'belum diatur' ?></span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <?php if (\App\Services\Gemini::imageModel() !== ''):
-                        $needImg = count(array_filter($scenes, fn($x) => !$x['image_id'] && \App\Models\Scene::editable($x))); ?>
-                        <form method="post" action="<?= url($base . '/ai/gemini-batch') ?>" data-confirm="Buat gambar <?= $needImg ?> adegan yang belum bergambar dengan Gemini (<?= e(\App\Services\Gemini::imageModel()) ?>)? Biaya ditagih ke akun Google Anda, bukan saldo AIport.">
-                            <?= csrf_field() ?><button class="btn btn-primary text-xs">✨ Gambar semua adegan (Gemini)</button>
-                        </form>
-                    <?php endif; ?>
-                    <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-secondary text-xs">🖼️ Gambar semua adegan (AIport)</a>
-                    <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video disetujui (AIport)</a>
-                    <a href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video disetujui (Gemini Veo)</a>
-                    <a href="<?= url($base . '/editor') ?>" class="btn btn-secondary text-xs">🎞️ Film Editor (gabung jadi MP4)</a>
+                    <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-primary text-xs">🖼️ Gambar semua adegan</a>
+                    <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video adegan disetujui</a>
                 </div>
-                <?php $co = \App\Services\AiProduction::charsOnly((int) $p['id']); ?>
-                <form method="post" action="<?= url($base . '/ai/mode') ?>" class="flex flex-wrap items-center gap-2 text-xs">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="chars_only" value="<?= $co ? '0' : '1' ?>">
-                    <span class="text-slate-400">Dikirim ke AI: <b class="text-white"><?= $co ? 'hanya karakter' : 'karakter + lokasi + properti' ?></b></span>
-                    <button class="btn btn-ghost text-xs !px-2 !py-1"><?= $co ? 'Nyalakan lagi lokasi & properti' : 'Matikan lokasi & properti' ?></button>
-                </form>
-                <p class="text-[11px] text-slate-500">AIport selalu menampilkan perkiraan biaya & persetujuan sebelum saldo dipakai.</p>
+                <details class="text-xs">
+                    <summary class="cursor-pointer text-slate-400">Pilihan lain</summary>
+                    <div class="mt-2 space-y-2">
+                        <div class="flex flex-wrap gap-2">
+                            <?php if (\App\Services\Gemini::imageModel() !== ''):
+                                $needImg = count(array_filter($scenes, fn($x) => !$x['image_id'] && \App\Models\Scene::editable($x))); ?>
+                                <form method="post" action="<?= url($base . '/ai/gemini-batch') ?>" data-confirm="Buat gambar <?= $needImg ?> adegan yang belum bergambar dengan Gemini (<?= e(\App\Services\Gemini::imageModel()) ?>)? Biaya ditagih ke akun Google Anda, bukan saldo AIport.">
+                                    <?= csrf_field() ?><button class="btn btn-ghost text-xs">✨ Gambar pakai Gemini</button>
+                                </form>
+                            <?php endif; ?>
+                            <a href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=all') ?>" class="btn btn-ghost text-xs">🎬 Video pakai Gemini Veo</a>
+                            <a href="<?= url($base . '/flow') ?>" class="btn btn-ghost text-xs">🎬 Video gratis lewat Flow</a>
+                        </div>
+                        <?php $co = \App\Services\AiProduction::charsOnly((int) $p['id']); ?>
+                        <form method="post" action="<?= url($base . '/ai/mode') ?>" class="flex flex-wrap items-center gap-2">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="chars_only" value="<?= $co ? '0' : '1' ?>">
+                            <span class="text-slate-400">Dikirim ke AI: <b class="text-white"><?= $co ? 'hanya karakter' : 'karakter + lokasi + properti' ?></b></span>
+                            <button class="btn btn-ghost text-xs !px-2 !py-1"><?= $co ? 'Nyalakan lagi lokasi & properti' : 'Matikan lokasi & properti' ?></button>
+                        </form>
+                    </div>
+                </details>
+                <p class="text-[11px] text-slate-500">Selalu ada perkiraan biaya & persetujuan sebelum saldo dipakai.</p>
             </div>
         <?php endif; ?>
     <?php else: ?>

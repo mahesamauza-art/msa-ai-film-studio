@@ -1,4 +1,9 @@
 <?php $slug = $cfg['slug']; ?>
+<div class="flex flex-wrap gap-2 mb-3">
+    <?php foreach (['characters' => '👤 Karakter', 'locations' => '📍 Lokasi', 'props' => '📦 Properti'] as $sl => $lb): ?>
+        <a href="<?= url("/$sl") ?>" class="btn <?= $sl === $slug ? 'btn-primary' : 'btn-secondary' ?> text-sm"><?= $lb ?></a>
+    <?php endforeach; ?>
+</div>
 <div class="flex flex-wrap items-center gap-2 mb-4">
     <a href="<?= url("/$slug") ?>" class="tab <?= !$archived ? 'tab-active' : '' ?>">Aktif</a>
     <a href="<?= url("/$slug?view=archived") ?>" class="tab <?= $archived ? 'tab-active' : '' ?>">Arsip</a>
@@ -12,11 +17,7 @@
     <button class="btn btn-secondary">Cari</button>
 </form>
 
-<p class="text-xs text-slate-500 mb-4">
-    Perpustakaan permanen — satu <?= e(mb_strtolower($cfg['label'])) ?> bisa dipakai di banyak film.
-    <b class="text-slate-300">🔒 Terkunci</b> = desain final; AI dan formulir tidak bisa mengubahnya.
-    Cepat: buka proyek → <b class="text-slate-300">Impor dari outline</b> untuk membuat tokoh, lokasi, dan properti sekaligus.
-</p>
+<p class="text-xs text-slate-500 mb-4">Satu <?= e(mb_strtolower($cfg['label'])) ?> bisa dipakai di banyak film. 🔒 = desain final.</p>
 
 <?php if (!$items): ?>
     <div class="card p-10 text-center text-slate-400">

@@ -22,13 +22,27 @@ $total = count($guide['steps']);
     <?php if ($guide['issues']): ?>
         <div class="space-y-2">
             <div class="text-sm font-medium text-white">Perlu dibereskan agar hasil konsisten (<?= count($guide['issues']) ?>)</div>
-            <?php foreach ($guide['issues'] as [$level, $text, $url, $cta]): ?>
+            <?php foreach (array_slice($guide['issues'], 0, 3) as [$level, $text, $url, $cta]): ?>
                 <div class="rounded-xl border <?= $sev[$level][1] ?> p-3 flex flex-wrap items-start gap-2 text-sm">
                     <span><?= $sev[$level][0] ?></span>
                     <span class="flex-1 min-w-[12rem] text-slate-200"><?= e($text) ?></span>
                     <a href="<?= url($url) ?>" class="btn btn-secondary text-xs"><?= e($cta) ?></a>
                 </div>
             <?php endforeach; ?>
+            <?php if (count($guide['issues']) > 3): ?>
+                <details>
+                    <summary class="cursor-pointer text-xs text-slate-400">+<?= count($guide['issues']) - 3 ?> lainnya</summary>
+                    <div class="space-y-2 mt-2">
+                        <?php foreach (array_slice($guide['issues'], 3) as [$level, $text, $url, $cta]): ?>
+                            <div class="rounded-xl border <?= $sev[$level][1] ?> p-3 flex flex-wrap items-start gap-2 text-sm">
+                                <span><?= $sev[$level][0] ?></span>
+                                <span class="flex-1 min-w-[12rem] text-slate-200"><?= e($text) ?></span>
+                                <a href="<?= url($url) ?>" class="btn btn-secondary text-xs"><?= e($cta) ?></a>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div class="text-sm text-emerald-300">✓ Tidak ada masalah konsistensi yang terdeteksi.</div>

@@ -165,3 +165,11 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 106 | Storyboard menampilkan ringkasan masalah + langkah berikutnya, tautan ke panduan | ✅ |
 | 107 | Pasang karakter/lokasi/properti dari pustaka langsung di halaman proyek (centang → Pasang) | ✅ |
 
+## v0.10.1 — Menu ringkas
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 108 | Menu 10 item: Beranda, Film Saya, 1. Naskah … 6. Jadi film, Koneksi API, Pengaturan; menu langkah menyala sesuai halaman proyek | ✅ |
+| 109 | Karakter/Lokasi/Properti jadi tab dalam satu menu; Storyboard hanya 2 tombol utama, sisanya di "Pilihan lain" | ✅ |
+| 110 | Semua halaman lama tetap terbuka (200, tanpa warning) | ✅ |
+
