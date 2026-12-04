@@ -181,3 +181,12 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 112 | Gambar 4 adegan, video, dan kartun aset: antre → dikirim → diproses → terpasang | ✅ |
 | 113 | Foto HP besar (8,7 MB, 4000×3000) diperkecil ke 1600 px (~1 MB) sebelum diunggah; file asli tidak berubah | ✅ |
 
+## v0.10.3 — Antrean AI tahan galat + diagnosa
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 114 | Job bermasalah (aset hilang) langsung "Gagal" dengan alasan, tidak menahan job lain | ✅ |
+| 115 | Job antre > 20 menit tanpa terkirim → "Antrean macet (tanpa biaya)", antrean lanjut | ✅ |
+| 116 | Galat tak terduga saat kirim/pantau dicatat di log & ditampilkan, antrean tetap jalan | ✅ |
+| 117 | `php bin/diagnose.php`: versi, cron, saldo, 12 job terakhir + galat, 15 baris log (key disamarkan) | ✅ |
+

@@ -320,6 +320,11 @@ final class AiProduction
     /** Kirim job yang masih antre ke AIport (unggah referensi + permintaan). Satu per satu agar tidak kena limit. */
     private static function sendQueued(array $job): array
     {
+        // Job antre yang tidak terkirim > 20 menit dianggap macet (belum dikirim = tidak ada biaya) agar tidak menahan antrean
+        Database::query("UPDATE ai_jobs SET status = 'failed', error = 'Antrean macet (tidak terkirim ke AIport, tanpa biaya). Silakan coba lagi.' WHERE provider = 'aiport' AND status = 'pending' AND remote_job_id IS NULL AND created_at < (NOW() - INTERVAL 20 MINUTE)");
+        if ((string) Database::value('SELECT status FROM ai_jobs WHERE id = ?', [$job['id']]) !== 'pending') {
+            return [];
+        }
         $oldest = (int) Database::value("SELECT MIN(id) FROM ai_jobs WHERE provider = 'aiport' AND status = 'pending' AND remote_job_id IS NULL");
         if ($oldest !== (int) $job['id'] || !(int) Database::value("SELECT GET_LOCK('msa_aiport_send', 0)")) {
             return [];
@@ -370,6 +375,11 @@ final class AiProduction
         } catch (AIportException $e) {
             self::onFailed($job);
             return ['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500)];
+        } catch (\Throwable $e) {
+            // Galat apa pun tidak boleh menahan antrean selamanya
+            Logger::error('Kirim job AIport #' . $job['id'] . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+            self::onFailed($job);
+            return ['status' => 'failed', 'error' => 'Galat aplikasi saat mengirim: ' . mb_substr($e->getMessage(), 0, 300)];
         } finally {
             Database::value("SELECT RELEASE_LOCK('msa_aiport_send')");
         }
@@ -456,6 +466,10 @@ final class AiProduction
             return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
         } catch (AIportException $e) {
             Database::update('ai_jobs', ['error' => mb_substr($e->getMessage(), 0, 500)], 'id = ?', [$job['id']]);
+            return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
+        } catch (\Throwable $e) {
+            Logger::error('Pantau job #' . $job['id'] . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+            Database::update('ai_jobs', ['error' => 'Galat aplikasi: ' . mb_substr($e->getMessage(), 0, 300)], 'id = ?', [$job['id']]);
             return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
         } finally {
             Database::value('SELECT RELEASE_LOCK(?)', [$lock]);
