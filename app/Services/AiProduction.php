@@ -184,24 +184,14 @@ final class AiProduction
     /** Kirim foto aset ke AIport untuk dijadikan kartun 2D (hasil masuk galeri aset). */
     public static function submitCartoon(array $asset, array $img, string $mode, int $estimate): int
     {
-        $path = Asset::imagePath($asset, $img);
-        if (!$path) {
+        if (!Asset::imagePath($asset, $img)) {
             throw new AIportException('Foto sumber tidak ditemukan.');
         }
-        $url = AIport::uploadImage($path, $img['mime']);
         if (AIport::IMAGE_MODELS[AIport::imageModel()][1] !== 'img2img') {
             throw new AIportException('Model gambar AIport saat ini tidak memakai foto referensi. Pilih model "dengan referensi" di API Connections.');
         }
-        [$jobId, $model] = AIport::submitImage(self::cartoonPrompt($asset, $mode), [$url], $mode === 'sheet' ? '16:9' : '9:16');
-        $id = Database::insert('ai_jobs', [
-            'project_id' => null, 'scene_id' => null, 'asset_id' => $asset['id'], 'kind' => 'image', 'model' => $model,
-            'remote_job_id' => $jobId, 'status' => 'pending', 'estimated_idr' => $estimate,
-            'params' => json_encode(['cartoon' => $mode, 'source_image' => (int) $img['id']]), 'created_by' => Auth::id(),
-        ]);
-        Audit::log('ai_job_submitted', $asset['type'], (int) $asset['id'], ['kind' => 'cartoon', 'mode' => $mode, 'estimate_idr' => $estimate]);
-        return $id;
+        return self::queue(null, null, $asset, 'image', AIport::imageModel(), $estimate, ['cartoon' => $mode, 'source_image' => (int) $img['id']]);
     }
-
     /** Simpan gambar kartun ke galeri aset (bukan foto utama — Owner yang memilih). */
     public static function saveAssetImage(array $asset, string $bytesOrPath, string $mime, string $label, bool $isPath = false): int
     {
@@ -298,53 +288,92 @@ final class AiProduction
         return $path ? [$path, $img['mime']] : null;
     }
 
+    /** Antrekan gambar adegan AIport (dikirim di latar belakang, halaman tidak menunggu). */
     public static function submitImage(array $project, array $scene, int $estimate): int
     {
-        $legend = [];
-        $refs = AIport::IMAGE_MODELS[AIport::imageModel()][1] === 'img2img' ? self::assetRefUrls($scene, $legend) : [];
-        $prompt = self::imagePrompt($project, $scene, $legend);
-        [$jobId, $model] = AIport::submitImage($prompt, $refs, $project['aspect_ratio']);
-        return self::record($project, $scene, 'image', $model, $jobId, $estimate, ['refs' => count($refs), 'resolution' => AIport::imageResolution()]);
+        return self::queue($project, $scene, null, 'image', AIport::imageModel(), $estimate, ['resolution' => AIport::imageResolution()]);
     }
-
+    /** Antrekan video adegan AIport. */
     public static function submitVideo(array $project, array $scene, int $estimate): int
     {
-        $img = self::sceneImagePath($project, $scene);
-        if (!$img) {
+        if (!self::sceneImagePath($project, $scene)) {
             throw new AIportException('Adegan ini belum punya gambar referensi. Buat/unggah gambar dulu.');
         }
-        $sceneUrl = AIport::uploadImage($img[0], $img[1]);
-        $legend = [];
-        $extra = AIport::videoModel() === 'minimax-h3-multimodal' ? self::assetRefUrls($scene, $legend) : [];
-        $seconds = AIport::videoSeconds((int) $scene['duration_sec']);
-        $prompt = self::charsOnly((int) $project['id']) || !$scene['video_prompt']
-            ? ScenePrompt::video($project, $scene, self::aiAssets($scene))
-            : $scene['video_prompt'];
-        if ($extra) {
-            // Gambar adegan = referensi 1, foto aset mulai referensi 2
-            $legend = array_map(fn($l) => preg_replace_callback('/^Gambar referensi (\d+)/', fn($m) => 'Gambar referensi ' . ((int) $m[1] + 1), $l), $legend);
-            array_unshift($legend, 'Gambar referensi 1 = gambar adegan (komposisi & frame awal)');
-        }
-        $prompt .= self::castRules($scene, $legend);
-        $jobId = AIport::submitVideo($prompt, $sceneUrl, $extra, $seconds, $project['aspect_ratio']);
-        $id = self::record($project, $scene, 'video', AIport::videoModel(), $jobId, $estimate, ['seconds' => $seconds, 'resolution' => AIport::videoResolution()]);
+        $id = self::queue($project, $scene, null, 'video', AIport::videoModel(), $estimate, ['seconds' => AIport::videoSeconds((int) $scene['duration_sec']), 'resolution' => AIport::videoResolution()]);
         if ($scene['status'] === 'approved') {
             Scene::setStatus($scene, 'generating', 'Video sedang dibuat otomatis (AIport)');
         }
         return $id;
     }
 
-    private static function record(array $project, array $scene, string $kind, string $model, string $jobId, int $estimate, array $params): int
+    private static function queue(?array $project, ?array $scene, ?array $asset, string $kind, string $model, int $estimate, array $params): int
     {
         $id = Database::insert('ai_jobs', [
-            'project_id' => $project['id'], 'scene_id' => $scene['id'], 'kind' => $kind, 'model' => $model,
-            'remote_job_id' => $jobId, 'status' => 'pending', 'estimated_idr' => $estimate,
-            'params' => json_encode($params), 'created_by' => Auth::id(),
+            'project_id' => $project['id'] ?? null, 'scene_id' => $scene['id'] ?? null, 'asset_id' => $asset['id'] ?? null,
+            'provider' => 'aiport', 'kind' => $kind, 'model' => $model, 'remote_job_id' => null, 'status' => 'pending',
+            'estimated_idr' => $estimate, 'params' => json_encode($params), 'created_by' => Auth::id(),
         ]);
-        Audit::log('ai_job_submitted', 'project', (int) $project['id'], ['scene' => (int) $scene['scene_number'], 'kind' => $kind, 'model' => $model, 'estimate_idr' => $estimate]);
+        Audit::log('ai_job_submitted', $project ? 'project' : ($asset['type'] ?? 'asset'), (int) ($project['id'] ?? $asset['id'] ?? 0), ['job' => $id, 'kind' => $kind, 'scene' => $scene ? (int) $scene['scene_number'] : null, 'estimate_idr' => $estimate]);
         return $id;
     }
 
+    /** Kirim job yang masih antre ke AIport (unggah referensi + permintaan). Satu per satu agar tidak kena limit. */
+    private static function sendQueued(array $job): array
+    {
+        $oldest = (int) Database::value("SELECT MIN(id) FROM ai_jobs WHERE provider = 'aiport' AND status = 'pending' AND remote_job_id IS NULL");
+        if ($oldest !== (int) $job['id'] || !(int) Database::value("SELECT GET_LOCK('msa_aiport_send', 0)")) {
+            return [];
+        }
+        try {
+            @set_time_limit(280);
+            $p = json_decode((string) $job['params'], true) ?: [];
+            if (!empty($job['asset_id'])) {
+                $asset = Database::one('SELECT * FROM assets WHERE id = ?', [$job['asset_id']]);
+                $img = $asset ? Database::one('SELECT * FROM asset_images WHERE id = ? AND asset_id = ?', [(int) ($p['source_image'] ?? 0), $asset['id']]) : null;
+                $path = ($asset && $img) ? Asset::imagePath($asset, $img) : null;
+                if (!$path) {
+                    return ['status' => 'failed', 'error' => 'Foto sumber tidak ditemukan.'];
+                }
+                $url = AIport::uploadImage($path, $img['mime']);
+                [$rid, $model] = AIport::submitImage(self::cartoonPrompt($asset, $p['cartoon'] ?? 'sheet'), [$url], ($p['cartoon'] ?? 'sheet') === 'sheet' ? '16:9' : '9:16');
+                return ['remote_job_id' => $rid, 'model' => $model];
+            }
+            $project = Database::one('SELECT * FROM projects WHERE id = ?', [$job['project_id']]);
+            $row = Database::one('SELECT * FROM scenes WHERE id = ?', [$job['scene_id']]);
+            if (!$project || !$row) {
+                return ['status' => 'failed', 'error' => 'Adegan tidak ditemukan.'];
+            }
+            $scene = Scene::hydrate($row);
+            if ($job['kind'] === 'image') {
+                $legend = [];
+                $refs = AIport::IMAGE_MODELS[AIport::imageModel()][1] === 'img2img' ? self::assetRefUrls($scene, $legend) : [];
+                [$rid, $model] = AIport::submitImage(self::imagePrompt($project, $scene, $legend), $refs, $project['aspect_ratio']);
+                return ['remote_job_id' => $rid, 'model' => $model, 'params' => json_encode($p + ['refs' => count($refs)])];
+            }
+            $img = self::sceneImagePath($project, $scene);
+            if (!$img) {
+                return ['status' => 'failed', 'error' => 'Adegan belum punya gambar.'];
+            }
+            $sceneUrl = AIport::uploadImage($img[0], $img[1]);
+            $legend = [];
+            $extra = AIport::videoModel() === 'minimax-h3-multimodal' ? self::assetRefUrls($scene, $legend) : [];
+            $prompt = self::charsOnly((int) $project['id']) || !$scene['video_prompt']
+                ? ScenePrompt::video($project, $scene, self::aiAssets($scene))
+                : $scene['video_prompt'];
+            if ($extra) {
+                $legend = array_map(fn($l) => preg_replace_callback('/^Gambar referensi (\d+)/', fn($m) => 'Gambar referensi ' . ((int) $m[1] + 1), $l), $legend);
+                array_unshift($legend, 'Gambar referensi 1 = gambar adegan (komposisi & frame awal)');
+            }
+            $prompt .= self::castRules($scene, $legend);
+            $rid = AIport::submitVideo($prompt, $sceneUrl, $extra, (int) ($p['seconds'] ?? AIport::videoSeconds((int) $scene['duration_sec'])), $project['aspect_ratio']);
+            return ['remote_job_id' => $rid];
+        } catch (AIportException $e) {
+            self::onFailed($job);
+            return ['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500)];
+        } finally {
+            Database::value("SELECT RELEASE_LOCK('msa_aiport_send')");
+        }
+    }
     /**
      * Cek status job di AIport; bila selesai, unduh hasil & pasang ke adegan.
      * Aman dipanggil berulang (dari browser maupun cron) — memakai kunci per job.
@@ -362,6 +391,13 @@ final class AiProduction
             $job = Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
             if (!in_array($job['status'], ['pending', 'processing', 'done'], true)) {
                 return $job;
+            }
+            if ($job['provider'] === 'aiport' && $job['remote_job_id'] === null) {
+                $upd = self::sendQueued($job);
+                if ($upd) {
+                    Database::update('ai_jobs', $upd, 'id = ?', [$job['id']]);
+                }
+                return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
             }
             if ($job['provider'] === 'gemini' && $job['kind'] === 'video') {
                 try {

@@ -100,13 +100,41 @@ final class AIport
         if ($cached) {
             return (string) $cached;
         }
-        $r = self::call('POST', '/image/upload', null, ['file' => new \CURLFile($path, $mime, basename($path))]);
+        $send = self::shrink($path, $mime);
+        try {
+            $r = self::call('POST', '/image/upload', null, ['file' => new \CURLFile($send[0], $send[1], basename($send[0]))]);
+        } finally {
+            if ($send[0] !== $path) {
+                @unlink($send[0]);
+            }
+        }
         $url = (string) ($r['url'] ?? '');
         if (!str_starts_with($url, 'https://')) {
             throw new AIportException('Unggah referensi ke AIport gagal (URL tidak valid).');
         }
         Database::query('INSERT IGNORE INTO aiport_uploads (file_hash, url) VALUES (?, ?)', [$hash, $url]);
         return $url;
+    }
+
+    /** Foto HP besar diperkecil (maks 1600 px, JPEG) agar unggah cepat. File asli tidak diubah. */
+    private static function shrink(string $path, string $mime): array
+    {
+        if (filesize($path) < 1500000 || !function_exists('imagecreatefromstring')) {
+            return [$path, $mime];
+        }
+        $im = @imagecreatefromstring((string) file_get_contents($path));
+        if (!$im) {
+            return [$path, $mime];
+        }
+        [$w, $h] = [imagesx($im), imagesy($im)];
+        $scale = min(1, 1600 / max($w, $h));
+        $out = imagecreatetruecolor(max(1, (int) ($w * $scale)), max(1, (int) ($h * $scale)));
+        imagecopyresampled($out, $im, 0, 0, 0, 0, imagesx($out), imagesy($out), $w, $h);
+        $tmp = \App\Core\Storage::root() . '/tmp/up_' . bin2hex(random_bytes(6)) . '.jpg';
+        imagejpeg($out, $tmp, 88);
+        imagedestroy($im);
+        imagedestroy($out);
+        return [$tmp, 'image/jpeg'];
     }
 
     /** @return array{0:string,1:string} [job_id, model yang dipakai] */
@@ -224,7 +252,7 @@ final class AIport
         }
         $headers = ['Authorization: Bearer ' . Env::get('AIPORT_API_KEY'), 'Accept: application/json'];
         $ch = curl_init(self::base() . $path);
-        $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => 90];
+        $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_TIMEOUT => 75];
         if ($json !== null) {
             $headers[] = 'Content-Type: application/json';
             $opt[CURLOPT_POSTFIELDS] = json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

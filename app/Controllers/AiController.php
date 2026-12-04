@@ -125,9 +125,6 @@ final class AiController
         $ok = 0;
         $errors = [];
         foreach ($items as $i => $it) {
-            if ($i > 0) {
-                sleep(3); // beri jeda agar AIport tidak menolak karena terlalu cepat (429)
-            }
             try {
                 if ($provider === 'gemini') {
                     AiProduction::submitGeminiVideo($p, $it['scene'], $it['estimate']);

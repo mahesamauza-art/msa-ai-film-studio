@@ -173,3 +173,11 @@ Belum diuji dengan Gemini asli (key hanya ada di VPS Owner) — uji pertama dila
 | 109 | Karakter/Lokasi/Properti jadi tab dalam satu menu; Storyboard hanya 2 tombol utama, sisanya di "Pilihan lain" | ✅ |
 | 110 | Semua halaman lama tetap terbuka (200, tanpa warning) | ✅ |
 
+## v0.10.2 — AIport tidak lagi "loading terus"
+
+| # | Uji | Hasil |
+|---|-----|-------|
+| 111 | "Setuju & buat" kembali < 0,1 dtk; job antre lalu dikirim di latar belakang (cron/halaman) satu per satu | ✅ |
+| 112 | Gambar 4 adegan, video, dan kartun aset: antre → dikirim → diproses → terpasang | ✅ |
+| 113 | Foto HP besar (8,7 MB, 4000×3000) diperkecil ke 1600 px (~1 MB) sebelum diunggah; file asli tidak berubah | ✅ |
+
