@@ -28,10 +28,11 @@ final class MotionCheck
         'piring' => ['piring', 'kiri'], 'mangkuk' => ['mangkuk', 'kiri'], 'gelas' => ['gelas', 'kiri'],
         'cangkir' => ['cangkir', 'kiri'], 'buku' => ['buku', 'kiri'], 'keranjang' => ['keranjang', 'kiri'],
         'tutup panci' => ['tutup panci', 'kiri'], 'ikan' => ['ikan', 'kiri'], 'remote' => ['remote', 'kanan'],
+        'tutupnya' => ['tutup panci', 'kiri'], 'tutup' => ['tutup panci', 'kiri'],
     ];
 
     /** Kata kerja yang berarti benda DIPEGANG (benda disebut paling jauh 4 kata sesudahnya). */
-    private const HOLD_VERBS = 'memegang|menggenggam|mengangkat|mengarahkan|menyorotkan|menyodorkan|mendekatkan|membawa|menunjukkan|memperlihatkan|mengacungkan|menyalakan(?:nya)? dengan|mengaduk(?:nya)?(?:\s+\S+){0,4}? dengan|merekam(?:nya)? dengan|mencicipi(?:\s+\S+){0,3}? dengan|memotong(?:\s+\S+){0,3}? dengan|satu tangan memegang|tangan lain memegang';
+    private const HOLD_VERBS = 'membuka|menutup|menyingkap|memegang|menggenggam|mengangkat|mengarahkan|menyorotkan|menyodorkan|mendekatkan|membawa|menunjukkan|memperlihatkan|mengacungkan|menyalakan(?:nya)? dengan|mengaduk(?:nya)?(?:\s+\S+){0,4}? dengan|merekam(?:nya)? dengan|mencicipi(?:\s+\S+){0,3}? dengan|memotong(?:\s+\S+){0,3}? dengan|satu tangan memegang|tangan lain memegang';
 
     /** Gerakan yang memakai satu tangan sendiri (tanpa benda). */
     private const GESTURES = [
@@ -81,7 +82,7 @@ final class MotionCheck
         $propText = mb_strtolower(implode(' | ', array_map(fn($p) => (string) $p['name'], $props)));
         foreach ($hands as $h) {
             foreach ($h['held'] as $obj) {
-                $key = $obj === 'korek api' ? 'korek' : $obj;
+                $key = ['korek api' => 'korek', 'tutup panci' => 'panci'][$obj] ?? $obj;
                 if ($propText !== '' && !str_contains($propText, mb_strtolower($key))) {
                     $warnings[] = 'Benda "' . $obj . '" dipegang tapi tidak ada di daftar properti adegan ini — bentuknya bisa tidak konsisten. Centang propertinya bila ada.';
                 }
@@ -110,7 +111,11 @@ final class MotionCheck
             return '';
         }
         $r = self::check($scene, $assets, $kind);
-        $lines = ['ANATOMI & KONTAK TANGAN (wajib): setiap tokoh manusia punya tepat dua tangan dengan lima jari, proporsi wajar; tidak ada tangan, lengan, atau jari tambahan. Benda yang dipegang benar-benar DIGENGGAM — jari melingkari pegangan, telapak menempel; benda tidak melayang, tidak menembus tangan, tidak menempel tanpa dipegang. Satu tangan memegang paling banyak satu benda. Kaki menapak lantai; panci, piring, dan benda lain yang diletakkan bertumpu di permukaannya.'];
+        $lines = ['ANATOMI & KONTAK TANGAN (wajib): setiap tokoh manusia punya tepat dua tangan dengan lima jari, proporsi wajar; tidak ada tangan, lengan, atau jari tambahan. Benda yang dipegang benar-benar DIGENGGAM — jari melingkari pegangan, telapak menempel; benda tidak melayang, tidak menembus tangan, tidak menempel tanpa dipegang. Satu tangan memegang paling banyak satu benda. Kaki menapak lantai; panci, piring, dan benda lain yang diletakkan bertumpu di permukaannya. Tangan HANYA melakukan aksi yang tertulis — tidak mengambil, membuka, mengangkat, atau menyentuh benda lain yang tidak disebut.'];
+        $all = mb_strtolower(($scene['visual_description'] ?? '') . ' ' . ($scene['character_action'] ?? ''));
+        if (preg_match('/\b(panci|periuk|kuali|wajan)\b/u', $all) && !preg_match('/\b(membuka|menutup|menyingkap|mengangkat)\s+(\S+\s+){0,2}tutup/u', $all)) {
+            $lines[] = 'Tutup panci TIDAK dibuka atau diangkat oleh siapa pun: panci tetap seperti di gambar referensi (terbuka tanpa tutup, atau tutupnya tetap di tempat).';
+        }
         foreach ($r['hands'] as $name => $h) {
             $parts = [];
             if ($h['kanan']) {
