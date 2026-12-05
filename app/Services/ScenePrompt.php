@@ -207,6 +207,10 @@ final class ScenePrompt
         if ($cast !== '') {
             $lines[] = $cast;
         }
+        $body = MotionCheck::promptBlock($s, $assets, 'image');
+        if ($body !== '') {
+            $lines[] = $body;
+        }
         $sky = self::skyLine((string) ($s['heading'] ?? ''));
         if ($sky !== '') {
             $lines[] = $sky;
@@ -246,6 +250,10 @@ final class ScenePrompt
         $cast = self::castBlock($s, $assets['character'] ?? []);
         if ($cast !== '') {
             $lines[] = $cast;
+        }
+        $body = MotionCheck::promptBlock($s, $assets, 'video');
+        if ($body !== '') {
+            $lines[] = $body;
         }
         $sky = self::skyLine((string) ($s['heading'] ?? ''));
         if ($sky !== '') {

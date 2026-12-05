@@ -12,6 +12,7 @@ use App\Core\View;
 use App\Models\Project;
 use App\Models\Scene;
 use App\Services\AiProduction;
+use App\Services\MotionCheck;
 use App\Services\AIport;
 use App\Services\AIportException;
 use App\Services\Gemini;
@@ -90,7 +91,9 @@ final class AiController
         }
         $budget = AiProduction::budget((int) $p['id']);
         $spent = AiProduction::spent((int) $p['id']);
+        $checks = $this->motionChecks($items, $kind);
         View::render('ai/confirm', [
+            'checks' => $checks,
             'title' => 'Konfirmasi biaya AI',
             'p' => $p, 'kind' => $kind, 'sceneParam' => $sceneParam, 'regen' => $regen,
             'items' => $items, 'skipped' => $skipped, 'total' => $total,
@@ -117,6 +120,15 @@ final class AiController
         }
         [$items] = $this->plan($p, $kind, $sceneParam, $regen, $provider);
         $total = array_sum(array_column($items, 'estimate'));
+        // Cek Anatomi & Gerakan: bila ada peringatan, Owner wajib menyatakan sudah memeriksanya
+        $warned = array_filter($this->motionChecks($items, $kind), fn($c) => !$c['ok']);
+        if ($warned && empty($_POST['anatomy_ok'])) {
+            Flash::set('error', 'Ada peringatan Cek Anatomi & Gerakan. Perbaiki adegannya, atau centang "Saya sudah memeriksa" bila tetap ingin lanjut.');
+            Http::redirect($back);
+        }
+        if ($warned) {
+            Audit::log('ai_anatomy_override', 'project', (int) $p['id'], ['scenes' => array_keys($warned), 'kind' => $kind]);
+        }
         if (!$items) {
             Flash::set('error', 'Tidak ada adegan yang bisa diproses.');
             Http::redirect($back);
@@ -254,6 +266,17 @@ final class AiController
     // ------------------------------------------------------------------
 
     /** @return array{0:array,1:array} [item yang akan diproses, yang dilewati + alasan] */
+    /** Cek Anatomi & Gerakan per adegan yang akan diproses: [scene_number => hasil]. */
+    private function motionChecks(array $items, string $kind): array
+    {
+        $out = [];
+        foreach ($items as $it) {
+            $s = $it['scene'];
+            $out[(int) $s['scene_number']] = MotionCheck::check($s, AiProduction::aiAssets($s), $kind) + ['id' => (int) $s['id']];
+        }
+        return $out;
+    }
+
     private function provider(string $kind): string
     {
         return $kind === 'video' && Http::input('provider') === 'gemini' ? 'gemini' : 'aiport';

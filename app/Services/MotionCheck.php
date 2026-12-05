@@ -1,0 +1,242 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+/**
+ * Cek Anatomi & Gerakan — dijalankan sebelum gambar/video dibuat (tanpa AI, tanpa biaya).
+ *
+ * 1. Membaca isi adegan: benda apa yang DIPEGANG tiap tokoh dan gerakan tangan apa
+ *    (melambai, menunjuk, mencicipi, ...) yang diminta.
+ * 2. Membagi tangan kanan/kiri secara masuk akal (alat masak → kanan, HP → kiri, dst.).
+ * 3. Memberi PERINGATAN bila tangan tidak cukup (mis. 3 benda untuk 2 tangan),
+ *    bila gerakan terlalu banyak untuk durasi video, atau benda yang dipegang
+ *    belum dicentang sebagai properti adegan.
+ * 4. Menyusun blok "ANATOMI & GERAKAN" yang disisipkan ke prompt gambar & video:
+ *    tangan benar-benar menggenggam benda (tidak melayang/menembus), 5 jari,
+ *    tanpa tangan tambahan, gerakan bertahap & masuk akal.
+ */
+final class MotionCheck
+{
+    /** Benda yang lazim dipegang tangan → [nama tampilan, tangan pilihan]. */
+    private const HELD = [
+        'hp' => ['HP', 'kiri'], 'ponsel' => ['HP', 'kiri'], 'handphone' => ['HP', 'kiri'], 'telepon' => ['HP', 'kiri'],
+        'sendok' => ['sendok', 'kanan'], 'sutil' => ['sutil', 'kanan'], 'spatula' => ['spatula', 'kanan'],
+        'pisau' => ['pisau', 'kanan'], 'korek' => ['korek api', 'kanan'], 'gayung' => ['gayung', 'kanan'],
+        'tangguk' => ['tangguk', 'kanan'], 'serok' => ['serok', 'kanan'], 'dayung' => ['dayung', 'kanan'],
+        'senter' => ['senter', 'kanan'], 'kipas' => ['kipas', 'kanan'], 'payung' => ['payung', 'kanan'],
+        'piring' => ['piring', 'kiri'], 'mangkuk' => ['mangkuk', 'kiri'], 'gelas' => ['gelas', 'kiri'],
+        'cangkir' => ['cangkir', 'kiri'], 'buku' => ['buku', 'kiri'], 'keranjang' => ['keranjang', 'kiri'],
+        'tutup panci' => ['tutup panci', 'kiri'], 'ikan' => ['ikan', 'kiri'], 'remote' => ['remote', 'kanan'],
+    ];
+
+    /** Kata kerja yang berarti benda DIPEGANG (benda disebut paling jauh 4 kata sesudahnya). */
+    private const HOLD_VERBS = 'memegang|menggenggam|mengangkat|mengarahkan|menyorotkan|menyodorkan|mendekatkan|membawa|menunjukkan|memperlihatkan|mengacungkan|menyalakan(?:nya)? dengan|mengaduk(?:nya)?(?:\s+\S+){0,4}? dengan|merekam(?:nya)? dengan|mencicipi(?:\s+\S+){0,3}? dengan|memotong(?:\s+\S+){0,3}? dengan|satu tangan memegang|tangan lain memegang';
+
+    /** Gerakan yang memakai satu tangan sendiri (tanpa benda). */
+    private const GESTURES = [
+        'melambai' => 'melambai', 'menunjuk' => 'menunjuk', 'acungkan jempol' => 'mengacungkan jempol',
+        'mengacungkan jempol' => 'mengacungkan jempol', 'menepuk' => 'menepuk', 'mengelus' => 'mengelus',
+        'menutup mulut' => 'menutup mulut', 'memutar knop' => 'memutar knop', 'mengusap' => 'mengusap',
+    ];
+
+    /**
+     * Hasil cek satu adegan.
+     * @return array{hands: array<string, array{kanan:?string,kiri:?string,gestures:array}>, warnings: string[], ok: bool}
+     */
+    public static function check(array $scene, array $assets, string $kind = 'image'): array
+    {
+        $chars = $assets['character'] ?? [];
+        $props = $assets['prop'] ?? [];
+        $visual = trim((string) ($scene['visual_description'] ?? ''));
+        $action = trim((string) ($scene['character_action'] ?? ''));
+        // Benda di tangan: video mulai dari gambar adegan, jadi pakai "Yang terlihat" + aksi video
+        $text = $kind === 'video' && $action !== '' ? $visual . ' ' . $action : $visual;
+        $hands = [];
+        $warnings = [];
+
+        $people = self::people($chars);
+        $owned = self::ownText($text, $people);
+        foreach ($people as $name) {
+            $t = $owned[$name] ?? '';
+            if ($t === '') {
+                continue;
+            }
+            $held = self::heldObjects($t);
+            $gest = self::gestures($t);
+            $plan = self::assign($held);
+            $free = (int) ($plan['kanan'] === null) + (int) ($plan['kiri'] === null);
+            if (count($held) > 2) {
+                $warnings[] = mb_strtoupper($name) . ' memegang ' . count($held) . ' benda (' . implode(', ', $held) . ') padahal tangannya cuma dua. Letakkan salah satu (mis. piring di meja) atau pecah jadi dua adegan.';
+            } elseif ($gest && count($gest) > $free) {
+                $warnings[] = mb_strtoupper($name) . ' diminta ' . implode(' + ', $gest) . ' sambil memegang ' . implode(' & ', $held) . ' — tangan tidak cukup. Tulis tangan mana yang dipakai, atau kurangi satu aksi.';
+            }
+            if (preg_match('/\bmencicipi\b/u', $t) && !in_array('sendok', $held, true) && count($held) >= 2) {
+                $warnings[] = mb_strtoupper($name) . ' mencicipi makanan, tapi kedua tangan sudah memegang ' . implode(' & ', $held) . '. Sebutkan cara mencicipinya (mis. menyuap dengan sendok di tangan kanan, HP diletakkan/disandarkan).';
+            }
+            $hands[$name] = $plan + ['gestures' => $gest, 'held' => $held];
+        }
+
+        // Benda yang dipegang tapi tidak dicentang sebagai properti → bentuknya bisa berubah-ubah
+        $propText = mb_strtolower(implode(' | ', array_map(fn($p) => (string) $p['name'], $props)));
+        foreach ($hands as $h) {
+            foreach ($h['held'] as $obj) {
+                $key = $obj === 'korek api' ? 'korek' : $obj;
+                if ($propText !== '' && !str_contains($propText, mb_strtolower($key))) {
+                    $warnings[] = 'Benda "' . $obj . '" dipegang tapi tidak ada di daftar properti adegan ini — bentuknya bisa tidak konsisten. Centang propertinya bila ada.';
+                }
+            }
+        }
+
+        if ($kind === 'video') {
+            $sec = max(1, (int) ($scene['duration_sec'] ?? 8));
+            $steps = self::steps($action !== '' ? $action : $visual);
+            $max = max(3, (int) floor($sec / 2));
+            if ($steps > $max) {
+                $warnings[] = 'Aksi video berisi ±' . $steps . ' gerakan untuk ' . $sec . ' detik (wajar paling banyak ' . $max . '). Gerakan terlalu padat sering jadi patah-patah atau tangan "teleport". Ringkas aksinya.';
+            }
+            if (preg_match('/\b(berjalan masuk|berlari|melompat|berbalik|berputar|keluar dari)\b/u', $action) && $sec <= 6) {
+                $warnings[] = 'Ada gerakan berpindah tempat dalam video ' . $sec . ' detik — pastikan pose awal sama dengan gambar adegan agar tidak meloncat.';
+            }
+        }
+
+        return ['hands' => $hands, 'warnings' => array_values(array_unique($warnings)), 'ok' => !$warnings];
+    }
+
+    /** Blok aturan anatomi & gerakan untuk disisipkan ke prompt. */
+    public static function promptBlock(array $scene, array $assets, string $kind): string
+    {
+        if (empty($assets['character'])) {
+            return '';
+        }
+        $r = self::check($scene, $assets, $kind);
+        $lines = ['ANATOMI & KONTAK TANGAN (wajib): setiap tokoh manusia punya tepat dua tangan dengan lima jari, proporsi wajar; tidak ada tangan, lengan, atau jari tambahan. Benda yang dipegang benar-benar DIGENGGAM — jari melingkari pegangan, telapak menempel; benda tidak melayang, tidak menembus tangan, tidak menempel tanpa dipegang. Satu tangan memegang paling banyak satu benda. Kaki menapak lantai; panci, piring, dan benda lain yang diletakkan bertumpu di permukaannya.'];
+        foreach ($r['hands'] as $name => $h) {
+            $parts = [];
+            if ($h['kanan']) {
+                $parts[] = 'tangan kanan menggenggam ' . $h['kanan'];
+            }
+            if ($h['kiri']) {
+                $parts[] = 'tangan kiri menggenggam ' . $h['kiri'];
+            }
+            foreach ($h['gestures'] as $g) {
+                $side = $h['kanan'] === null ? 'kanan' : ($h['kiri'] === null ? 'kiri' : null);
+                if ($side) {
+                    $parts[] = 'tangan ' . $side . ' ' . $g;
+                    $h[$side] = $g;
+                }
+            }
+            if ($parts) {
+                $lines[] = 'Pembagian tangan ' . mb_strtoupper($name) . ': ' . implode('; ', $parts) . '.';
+            }
+        }
+        if ($kind === 'video') {
+            $sec = max(1, (int) ($scene['duration_sec'] ?? 8));
+            $lines[] = 'GERAKAN MASUK AKAL: mulai dari pose yang SAMA dengan gambar referensi; gerakan pelan, bertahap, dan wajar untuk ' . $sec . ' detik (paling banyak 2–3 gerakan utama). Benda tidak berpindah tangan, muncul, atau hilang sendiri; tangan yang memegang benda tetap memegangnya sampai akhir kecuali aksi menyebut meletakkannya. Tidak ada morphing wajah, tubuh, atau benda. Mulut bergerak hanya saat berbicara. Uap, api, dan air bergerak alami; kamera tidak menembus tubuh atau dinding.';
+        }
+        return implode("\n", $lines);
+    }
+
+    /** Nama tokoh manusia/hewan yang bisa beraksi (pakaian/bangunan dilewati). */
+    private static function people(array $chars): array
+    {
+        $out = [];
+        foreach ($chars as $c) {
+            $sum = mb_strtolower((string) ($c['summary'] ?? ''));
+            if (str_contains($sum, 'bukan tokoh') || str_contains($sum, 'hanya pakaian')) {
+                continue;
+            }
+            $out[] = (string) $c['name'];
+        }
+        return $out;
+    }
+
+    /** Kalimat-kalimat milik tiap tokoh (pelaku = nama yang disebut pertama di kalimat). */
+    private static function ownText(string $text, array $people): array
+    {
+        $sent = preg_split('/(?<=[.!?])\s+/u', $text) ?: [];
+        $own = [];
+        $last = $people[0] ?? null;
+        foreach ($sent as $x) {
+            $best = null;
+            $bestPos = PHP_INT_MAX;
+            foreach ($people as $n) {
+                $p = mb_stripos($x, $n);
+                if ($p !== false && $p < $bestPos) {
+                    $bestPos = $p;
+                    $best = $n;
+                }
+            }
+            // Kalimat tanpa nama ("Ia mendekatkan HP ...") milik tokoh terakhir yang disebut
+            $who = $best ?? (count($people) === 1 || preg_match('/\b(ia|dia|beliau|nenek|tangannya)\b/iu', $x) ? $last : null);
+            if ($who !== null) {
+                $own[$who] = trim(($own[$who] ?? '') . ' ' . $x);
+                $last = $who;
+            }
+        }
+        return $own;
+    }
+
+    /** Benda yang dipegang (urut kemunculan, tanpa duplikat). */
+    private static function heldObjects(string $t): array
+    {
+        $low = mb_strtolower($t);
+        $found = [];
+        $nouns = implode('|', array_map(fn($k) => preg_quote($k, '/'), array_keys(self::HELD)));
+        if (preg_match_all('/(?:' . self::HOLD_VERBS . ')\s+(?:\S+\s+){0,4}?(' . $nouns . ')\b/u', $low, $m, PREG_OFFSET_CAPTURE)) {
+            foreach ($m[1] as [$noun, $pos]) {
+                $label = self::HELD[$noun][0];
+                $found[$pos] = $label;
+            }
+        }
+        // "satu tangan memegang piring ..., tangan lain memegang HP" sudah tertangkap di atas.
+        ksort($found);
+        return array_values(array_unique($found));
+    }
+
+    private static function gestures(string $t): array
+    {
+        $low = mb_strtolower($t);
+        $out = [];
+        foreach (self::GESTURES as $k => $label) {
+            if (preg_match('/\b' . preg_quote($k, '/') . '/u', $low)) {
+                $out[] = $label;
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
+    /** Bagi benda ke tangan kanan/kiri. */
+    private static function assign(array $held): array
+    {
+        $plan = ['kanan' => null, 'kiri' => null];
+        $pref = [];
+        foreach (self::HELD as [$label, $side]) {
+            $pref[$label] = $side;
+        }
+        foreach (array_slice($held, 0, 2) as $obj) {
+            $side = $pref[$obj] ?? 'kanan';
+            if ($plan[$side] !== null) {
+                $side = $side === 'kanan' ? 'kiri' : 'kanan';
+            }
+            $plan[$side] = $obj;
+        }
+        return $plan;
+    }
+
+    /** Perkiraan jumlah gerakan utama dalam teks aksi. */
+    private static function steps(string $t): int
+    {
+        $low = mb_strtolower($t);
+        $verbs = preg_match_all('/\b(me[mn]?[a-z]{3,}|ber[a-z]{3,}|ter(?:tawa|senyum))\b/u', $low, $m);
+        // kata kerja keadaan/deskripsi tidak dihitung sebagai gerakan
+        $static = ['memakai', 'menyala', 'menampilkan', 'menghadap', 'mengapung', 'menempel', 'mengepul', 'berdiri', 'bermuatan', 'bertuliskan', 'berwarna', 'bergambar', 'berkarat', 'beratap', 'bercat', 'berteras', 'berawan', 'bersemangat', 'berisi', 'berkenop', 'memantulkan', 'menyoroti', 'memperlihatkan', 'tersenyum', 'tertawa', 'berbicara', 'bicara', 'menutup', 'menyapa', 'bermunculan', 'beriak', 'bergoyang', 'melaju', 'menarik', 'melintas', 'mengalir', 'menyinari'];
+        $n = 0;
+        foreach ($m[1] as $v) {
+            if (!in_array($v, $static, true)) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+}
