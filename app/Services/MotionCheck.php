@@ -29,6 +29,7 @@ final class MotionCheck
         'cangkir' => ['cangkir', 'kiri'], 'buku' => ['buku', 'kiri'], 'keranjang' => ['keranjang', 'kiri'],
         'tutup panci' => ['tutup panci', 'kiri'], 'ikan' => ['ikan', 'kiri'], 'remote' => ['remote', 'kanan'],
         'tutupnya' => ['tutup panci', 'kiri'], 'tutup' => ['tutup panci', 'kiri'],
+        'gagang kayu engkol' => ['engkol', 'kanan'], 'engkol' => ['engkol', 'kanan'],
     ];
 
     /** Kata kerja yang berarti benda DIPEGANG (benda disebut paling jauh 4 kata sesudahnya). */
@@ -39,6 +40,7 @@ final class MotionCheck
         'melambai' => 'melambai', 'menunjuk' => 'menunjuk', 'acungkan jempol' => 'mengacungkan jempol',
         'mengacungkan jempol' => 'mengacungkan jempol', 'menepuk' => 'menepuk', 'mengelus' => 'mengelus',
         'menutup mulut' => 'menutup mulut', 'memutar knop' => 'memutar knop', 'mengusap' => 'mengusap',
+        'menahan rangka' => 'menahan rangka mesin', 'mengibas' => 'mengibas asap', 'di pinggang' => 'bertolak pinggang',
     ];
 
     /**
