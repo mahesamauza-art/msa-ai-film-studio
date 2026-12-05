@@ -128,7 +128,9 @@ final class ProjectGuide
             $inScene = array_map(fn($a) => mb_strtoupper(trim($a['name'])), $sa['character'] ?? []);
             foreach ($s['dlg'] as $d) {
                 $nm = mb_strtoupper(trim($d['speaker']));
-                if (in_array($nm, $charNames, true) && !in_array($nm, $inScene, true)) {
+                // Suara dari balik kamera (POV HP / V.O.) memang tidak tampil — bukan kesalahan
+                $offScreen = (bool) preg_match('/balik kamera|off.?screen|\bv\.?o\b|\bpov\b/iu', (string) $d['emotion'] . ' ' . (string) $s['camera']);
+                if (!$offScreen && in_array($nm, $charNames, true) && !in_array($nm, $inScene, true)) {
                     $missingCast[(int) $s['scene_number']] = true;
                 }
             }
