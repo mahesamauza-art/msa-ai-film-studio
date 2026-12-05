@@ -93,6 +93,7 @@ $r->get('/projects/{uuid}/storyboard', [SceneController::class, 'storyboard']);
 $r->get('/projects/{uuid}/scenes', [SceneController::class, 'index']);
 $r->post('/projects/{uuid}/scenes/breakdown', [SceneController::class, 'breakdown']);
 $r->post('/projects/{uuid}/scenes/reopen', [SceneController::class, 'reopenAll']);
+$r->post('/projects/{uuid}/scenes/insert', [SceneController::class, 'insert']);
 $r->get('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'show']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'save']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/rebuild', [SceneController::class, 'rebuild']);

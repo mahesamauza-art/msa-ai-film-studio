@@ -84,6 +84,12 @@ final class SceneController
         foreach (Scene::forProject((int) $p['id']) as $s) {
             $existing[(int) $s['scene_number']] = $s;
         }
+        foreach ($existing as $ex) {
+            if ($ex['script_id'] === null) {
+                Flash::set('error', 'Ada adegan yang ditambahkan manual (Adegan ' . (int) $ex['scene_number'] . '), jadi nomor adegan tidak lagi sama dengan naskah. "Perbarui dari naskah" dimatikan agar adegan tidak tertimpa. Ubah adegan satu per satu lewat ✏️ Sunting.');
+                Http::redirect("/projects/$uuid/storyboard");
+            }
+        }
         $made = $updated = $protected = 0;
         foreach ($parsed as $ps) {
             [$locId, $assetIds] = $this->matchAssets($ps, $assets);
@@ -235,6 +241,55 @@ final class SceneController
         Audit::log('scene_status', 'project', (int) $p['id'], ['reopen_all' => $n]);
         Flash::set('success', $n ? "$n adegan dibuka kembali (Perlu revisi). Sekarang bisa dibuat ulang." : 'Tidak ada adegan disetujui yang perlu dibuka.');
         Http::redirect("/projects/$uuid/storyboard");
+    }
+
+    /**
+     * Sisipkan adegan baru (Draft) setelah adegan nomor tertentu.
+     * Adegan sesudahnya hanya digeser nomornya; isi, gambar, video, dan statusnya tidak berubah.
+     * Lokasi & aset disalin dari adegan sebelumnya agar tampilan tetap konsisten.
+     */
+    public function insert(string $uuid): void
+    {
+        $p = $this->writable($uuid);
+        $pid = (int) $p['id'];
+        $all = Scene::forProject($pid);
+        $max = $all ? (int) end($all)['scene_number'] : 0;
+        $after = max(0, min($max, (int) Http::input('after', (string) $max)));
+        $prev = null;
+        foreach ($all as $x) {
+            if ((int) $x['scene_number'] === $after) {
+                $prev = $x;
+            }
+        }
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+        try {
+            // Dua langkah agar UNIQUE (project_id, scene_number) tidak bentrok saat digeser.
+            Database::query('UPDATE scenes SET scene_number = scene_number + 10000 WHERE project_id = ? AND scene_number > ?', [$pid, $after]);
+            Database::query('UPDATE scenes SET scene_number = scene_number - 9999 WHERE project_id = ? AND scene_number > 10000', [$pid]);
+            $num = $after + 1;
+            $sid = Database::insert('scenes', [
+                'project_id' => $pid,
+                'script_id' => null, // tanda: adegan tambahan manual, bukan dari naskah
+                'scene_number' => $num,
+                'title' => 'Adegan baru',
+                'duration_sec' => 8,
+                'location_asset_id' => $prev['location_asset_id'] ?? null,
+                'heading' => $prev['heading'] ?? null,
+                'dialogue' => '[]',
+                'created_by' => Auth::id(),
+            ]);
+            if ($prev) {
+                Scene::setAssets($sid, Scene::assetIds((int) $prev['id']));
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        Audit::log('scene_inserted', 'project', $pid, ['scene' => $num]);
+        Flash::set('success', "Adegan $num ditambahkan (Draft). Adegan sesudahnya bergeser nomor; isinya tidak berubah. Isi adegan baru di bawah lalu simpan.");
+        Http::redirect("/projects/$uuid/scenes/$sid#edit");
     }
 
     public function rebuild(string $uuid, string $id): void

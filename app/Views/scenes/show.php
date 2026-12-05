@@ -51,6 +51,10 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                 </form>
             </details>
         <?php endif; ?>
+        <form method="post" action="<?= url($base . '/scenes/insert') ?>" data-confirm="Tambah adegan baru setelah Adegan <?= (int) $s['scene_number'] ?>? Adegan sesudahnya hanya bergeser nomor; isinya tidak berubah.">
+            <?= csrf_field() ?><input type="hidden" name="after" value="<?= (int) $s['scene_number'] ?>">
+            <button class="btn btn-ghost text-xs">＋ Tambah adegan setelah adegan ini</button>
+        </form>
         <?php endif; ?>
     </section>
 
@@ -174,7 +178,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
 
             <?php if ($editable): ?>
             <section class="card p-5" id="edit">
-                <details>
+                <details<?= ($st === 'draft' && !$s['visual_description']) ? ' open' : '' ?>>
                     <summary class="cursor-pointer section-title">✏️ Sunting adegan ini</summary>
                     <form method="post" action="<?= url($sb) ?>" class="space-y-4 mt-4">
                         <?= csrf_field() ?>
