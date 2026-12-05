@@ -16,7 +16,7 @@ final class ImageReview
     /** Tarif Gemini 2.5 Flash (ai.google.dev/pricing): USD per 1 juta token. */
     private const USD_IN = 0.30;
     private const USD_OUT = 2.50;
-    private const EST_IN = 3500;   // gambar + teks adegan
+    private const EST_IN = 11500;  // gambar adegan + s.d. 6 gambar referensi + teks
     private const EST_OUT = 1500;  // jawaban + "berpikir" (dibatasi)
 
     public static function estimateIdr(): int
@@ -65,6 +65,9 @@ final class ImageReview
             throw new GeminiException('Adegan ini belum punya gambar.');
         }
         [$path, $mime] = $img;
+        // Referensi: master ruangan (gambar adegan lain di lokasi sama) + foto utama tokoh/lokasi/properti
+        $legend = [];
+        $refs = AiProduction::localRefs($scene + ['project_id' => $project['id']], $legend);
         $assets = AiProduction::aiAssets($scene);
         $mc = MotionCheck::check($scene, $assets, 'image');
 
@@ -77,7 +80,8 @@ final class ImageReview
         $text = mb_strtolower(($scene['visual_description'] ?? '') . ' ' . ($scene['character_action'] ?? ''));
         $lidOk = (bool) preg_match('/\b(membuka|menutup|menyingkap|mengangkat)\s+(\S+\s+){0,2}tutup/u', $text);
 
-        $prompt = "Periksa GAMBAR TERLAMPIR (frame awal video kartun) terhadap isi adegan di bawah.\n\n"
+        $prompt = "GAMBAR TERAKHIR yang terlampir adalah gambar adegan yang diperiksa (frame awal video kartun)."
+            . ($refs ? " Gambar sebelumnya adalah REFERENSI yang sudah final:\n" . implode("\n", $legend) : '') . "\n\n"
             . "ISI ADEGAN (yang seharusnya terlihat):\n" . trim((string) $scene['visual_description']) . "\n\n"
             . "TOKOH:\n" . implode("\n", $chars ?: ['- (tidak ada)']) . "\n\n"
             . "PROPERTI YANG BOLEH ADA (masing-masing paling banyak satu):\n" . implode("\n", $props ?: ['- (tidak ada)']) . "\n\n"
@@ -91,6 +95,8 @@ final class ImageReview
             . "6. Properti muncul lebih dari satu kali, atau ada benda/hewan menonjol yang tidak disebut.\n"
             . "7. Wajah/tubuh cacat (mata, mulut, leher, kaki melayang atau menembus lantai).\n"
             . "8. Ada teks, subtitle, atau watermark (papan nama yang disebut di adegan boleh).\n"
+            . ($refs ? "9. LATAR BELAKANG tidak konsisten dengan referensi lokasi / master ruangan: warna atau bentuk rumah rakit, atap, dinding, jendela, desa seberang sungai, papan nama, pohon, atau arah pemandangan berubah.\n"
+                . "10. Tokoh tidak sama dengan referensi karakter (wajah, rambut, pakaian, warna HP/properti berubah).\n" : '')
             . "Bila semuanya wajar, verdict = \"ok\" dan issues kosong. Tulis issues dalam bahasa Indonesia singkat, sebut tangan/benda yang salah.";
 
         $schema = ['type' => 'OBJECT', 'properties' => [
@@ -103,7 +109,7 @@ final class ImageReview
             'Kamu pemeriksa mutu (QC) gambar animasi yang teliti dan jujur. Nilai hanya yang terlihat di gambar. Jangan mengarang masalah; jangan melewatkan cacat tangan yang jelas.',
             $prompt,
             ['json' => true, 'schema' => $schema, 'temperature' => 0.1, 'max_tokens' => 2048, 'thinking_budget' => 1024,
-             'images' => [[$mime, $path]], 'project_id' => (int) $project['id'], 'purpose' => 'image_review']
+             'images' => array_merge($refs, [[$mime, $path]]), 'project_id' => (int) $project['id'], 'purpose' => 'image_review']
         );
         $data = json_decode((string) preg_replace('/^```(?:json)?\s*|\s*```$/', '', $r['text']), true);
         if (!is_array($data) || !isset($data['verdict'])) {

@@ -138,6 +138,7 @@ final class MotionCheck
         if ($kind === 'video') {
             $sec = max(1, (int) ($scene['duration_sec'] ?? 8));
             $lines[] = 'GERAKAN MASUK AKAL: mulai dari pose yang SAMA dengan gambar referensi; gerakan pelan, bertahap, dan wajar untuk ' . $sec . ' detik (paling banyak 2–3 gerakan utama). Benda tidak berpindah tangan, muncul, atau hilang sendiri; tangan yang memegang benda tetap memegangnya sampai akhir kecuali aksi menyebut meletakkannya. Tidak ada morphing wajah, tubuh, atau benda. Mulut bergerak hanya saat berbicara. Uap, api, dan air bergerak alami; kamera tidak menembus tubuh atau dinding.';
+            $lines[] = 'LATAR TETAP: latar belakang (bangunan, dinding, atap, sungai, desa seberang, papan nama, pohon, langit) sama persis dengan gambar referensi dari awal sampai akhir video — tidak berubah warna, bentuk, posisi, atau jumlah; hanya air, daun, asap, dan awan yang boleh bergerak pelan.';
         }
         return implode("\n", $lines);
     }

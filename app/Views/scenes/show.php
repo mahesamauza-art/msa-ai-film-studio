@@ -103,7 +103,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                             <p class="text-[11px] text-slate-500">Diperiksa <?= e(time_ago($review['at'])) ?> · biaya ±Rp <?= number_format($review['cost'], 0, ',', '.') ?></p>
                             <?php if ($review['status'] !== 'ok'): ?><p class="text-[11px] text-slate-400">Perbaiki dengan "Minta revisi" → buat ulang gambar, atau pilih gambar lain di galeri lalu periksa lagi.</p><?php endif; ?>
                         <?php else: ?>
-                            <p class="text-xs text-slate-400">Gemini melihat gambar ini dan mencocokkannya dengan isi adegan: jari, benda benar-benar digenggam, pembagian tangan, tutup panci, properti dobel. Video mengikuti gambar — periksa dulu supaya tidak membayar video dari gambar yang cacat.</p>
+                            <p class="text-xs text-slate-400">Gemini melihat gambar ini dan mencocokkannya dengan isi adegan: jari, benda benar-benar digenggam, pembagian tangan, tutup panci, properti dobel, serta latar belakang &amp; tokoh harus sama dengan foto referensi. Video mengikuti gambar — periksa dulu supaya tidak membayar video dari gambar yang cacat.</p>
                         <?php endif; ?>
                         <?php if ($reviewReady): ?>
                             <form method="post" action="<?= url($sb . '/image/review') ?>" data-loading="Gemini sedang memeriksa gambar…" data-confirm="Periksa gambar adegan ini dengan Gemini? Perkiraan biaya ±Rp <?= number_format($reviewEst, 0, ',', '.') ?>, ditagih ke akun Google (billing Gemini).">
