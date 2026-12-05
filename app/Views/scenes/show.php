@@ -106,9 +106,12 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                             <p class="text-xs text-slate-400">Gemini melihat gambar ini dan mencocokkannya dengan isi adegan: jari, benda benar-benar digenggam, pembagian tangan, tutup panci, properti dobel, serta latar belakang &amp; tokoh harus sama dengan foto referensi. Video mengikuti gambar — periksa dulu supaya tidak membayar video dari gambar yang cacat.</p>
                         <?php endif; ?>
                         <?php if ($reviewReady): ?>
-                            <form method="post" action="<?= url($sb . '/image/review') ?>" data-loading="Gemini sedang memeriksa gambar…" data-confirm="Periksa gambar adegan ini dengan Gemini? Perkiraan biaya ±Rp <?= number_format($reviewEst, 0, ',', '.') ?>, ditagih ke akun Google (billing Gemini).">
+                            <form method="post" action="<?= url($sb . '/image/review') ?>" data-loading="Gemini sedang memeriksa gambar… (10–40 detik)" class="space-y-2">
                                 <?= csrf_field() ?>
-                                <input type="hidden" name="agree_cost" value="1">
+                                <label class="flex items-start gap-2 text-xs text-slate-300">
+                                    <input type="checkbox" name="agree_cost" value="1" required class="mt-0.5">
+                                    <span>Saya setuju biaya ±Rp <?= number_format($reviewEst, 0, ',', '.') ?> ditagih ke akun Google (billing Gemini).</span>
+                                </label>
                                 <button class="btn btn-secondary text-xs"><?= $review ? 'Periksa ulang' : 'Periksa gambar' ?> (±Rp <?= number_format($reviewEst, 0, ',', '.') ?>)</button>
                             </form>
                         <?php else: ?>
