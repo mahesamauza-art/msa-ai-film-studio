@@ -235,6 +235,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                             <div><label class="label">Judul</label><input class="input" name="title" value="<?= e($s['title']) ?>" maxlength="200"></div>
                             <div><label class="label">Durasi (dtk)</label><input class="input" type="number" min="2" max="60" name="duration_sec" value="<?= (int) $s['duration_sec'] ?>"></div>
                         </div>
+                        <div><label class="label">Tempat — Waktu</label><input class="input" name="heading" value="<?= e((string) $s['heading']) ?>" maxlength="255" placeholder="mis. Garang Rumah Rakit — Sore Hari / Senja / Menjelang Magrib / Malam"></div>
                         <div>
                             <label class="label">Lokasi</label>
                             <select class="input" name="location_asset_id">

@@ -205,6 +205,7 @@ final class SceneController
         $txt = fn(string $k, int $max = 4000) => ($v = mb_substr(trim((string) ($_POST[$k] ?? '')), 0, $max)) === '' ? null : $v;
         $data = [
             'title' => mb_substr(Http::input('title'), 0, 200) ?: 'Adegan ' . $s['scene_number'],
+            'heading' => isset($_POST['heading']) ? (mb_substr(trim((string) $_POST['heading']), 0, 255) ?: null) : $s['heading'],
             'duration_sec' => max(2, min(60, $dur)),
             'location_asset_id' => $loc,
             'visual_description' => $txt('visual_description'),

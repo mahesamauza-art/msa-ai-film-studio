@@ -38,11 +38,13 @@ final class ScenePrompt
             $hour !== null && $hour >= 4 && $hour < 5.4, $hour === null && str_contains($h, 'SUBUH') => 'fajar subuh: langit biru tua keunguan dengan semburat jingga tipis di cakrawala, bulan memudar, lampu rumah seberang masih menyala',
             $hour !== null && $hour >= 5.4 && $hour < 9, $hour === null && str_contains($h, 'PAGI') => 'pagi: langit terang kekuningan, sinar matahari pagi masuk dari jendela',
             $hour !== null && $hour >= 9 && $hour < 16, $hour === null && str_contains($h, 'SIANG') => 'siang terang',
+            $hour === null && (str_contains($h, 'MAGRIB') || str_contains($h, 'MAGHRIB')) => 'menjelang malam (magrib): langit biru tua keunguan dengan sisa jingga tipis di cakrawala, sekitar mulai gelap, lampu di rakit BELUM menyala, hanya lampu rumah seberang yang menyala satu-dua',
+            $hour === null && str_contains($h, 'SENJA') => 'senja: matahari terbenam di cakrawala, langit jingga-merah muda keunguan, cahaya hangat meredup, bayangan panjang',
             $hour !== null && $hour >= 16 && $hour < 18.5, $hour === null && str_contains($h, 'SORE') => 'sore: langit jingga keemasan',
             $hour !== null, str_contains($h, 'MALAM'), str_contains($h, 'DINI HARI') => 'malam gelap: langit biru gelap, bulan, lampu rumah seberang menyala',
             default => '',
         };
-        return $sky === '' ? '' : 'Langit di jendela: ' . $sky . '.';
+        return $sky === '' ? '' : 'Waktu & langit (juga yang terlihat di jendela/pintu): ' . $sky . '.';
     }
 
     /** Prompt ini buatan otomatis (boleh disusun ulang), bukan tulisan tangan Owner? */
