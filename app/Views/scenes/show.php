@@ -92,6 +92,30 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                         <?php endif; ?>
                     </div>
                 </div>
+                <?php if ($s['image_id'] && !$p['archived_at']): ?>
+                    <div class="rounded-xl p-3 space-y-2 text-sm <?= !$review ? 'bg-ink-850' : ($review['status'] === 'ok' ? 'bg-emerald-400/10 border border-emerald-400/30' : 'bg-amber-400/10 border border-amber-400/40') ?>" id="periksa">
+                        <div class="font-semibold text-slate-100">🔍 Pemeriksa Gambar AI
+                            <?php if ($review): ?><span class="<?= $review['status'] === 'ok' ? 'text-emerald-300' : 'text-amber-300' ?>"><?= $review['status'] === 'ok' ? '— lolos ✓' : '— ' . count($review['issues']) . ' masalah ⚠' ?></span><?php endif; ?>
+                        </div>
+                        <?php if ($review): ?>
+                            <?php if ($review['summary'] !== ''): ?><p class="text-xs text-slate-300"><?= e($review['summary']) ?></p><?php endif; ?>
+                            <?php foreach ($review['issues'] as $i): ?><div class="text-xs text-amber-200">⚠ <?= e($i) ?></div><?php endforeach; ?>
+                            <p class="text-[11px] text-slate-500">Diperiksa <?= e(time_ago($review['at'])) ?> · biaya ±Rp <?= number_format($review['cost'], 0, ',', '.') ?></p>
+                            <?php if ($review['status'] !== 'ok'): ?><p class="text-[11px] text-slate-400">Perbaiki dengan "Minta revisi" → buat ulang gambar, atau pilih gambar lain di galeri lalu periksa lagi.</p><?php endif; ?>
+                        <?php else: ?>
+                            <p class="text-xs text-slate-400">Gemini melihat gambar ini dan mencocokkannya dengan isi adegan: jari, benda benar-benar digenggam, pembagian tangan, tutup panci, properti dobel. Video mengikuti gambar — periksa dulu supaya tidak membayar video dari gambar yang cacat.</p>
+                        <?php endif; ?>
+                        <?php if ($reviewReady): ?>
+                            <form method="post" action="<?= url($sb . '/image/review') ?>" data-loading="Gemini sedang memeriksa gambar…" data-confirm="Periksa gambar adegan ini dengan Gemini? Perkiraan biaya ±Rp <?= number_format($reviewEst, 0, ',', '.') ?>, ditagih ke akun Google (billing Gemini).">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="agree_cost" value="1">
+                                <button class="btn btn-secondary text-xs"><?= $review ? 'Periksa ulang' : 'Periksa gambar' ?> (±Rp <?= number_format($reviewEst, 0, ',', '.') ?>)</button>
+                            </form>
+                        <?php else: ?>
+                            <p class="text-[11px] text-slate-500">Isi Gemini API key di Koneksi API untuk memakai pemeriksa ini.</p>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
                 <?php if (count($images) > 1): ?>
                     <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
                         <?php foreach ($images as $img): ?>

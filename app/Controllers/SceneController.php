@@ -164,6 +164,9 @@ final class SceneController
         View::render('scenes/show', [
             'title' => 'Adegan ' . (int) $s['scene_number'] . ' — ' . $p['title'],
             'p' => $p, 's' => $s,
+            'review' => \App\Services\ImageReview::current($s),
+            'reviewEst' => \App\Services\ImageReview::estimateIdr(),
+            'reviewReady' => Gemini::configured(),
             'prev' => $idx > 0 ? $all[$idx - 1] : null,
             'next' => $idx !== false && $idx < count($all) - 1 ? $all[$idx + 1] : null,
             'assets' => Scene::assets($s),
@@ -386,6 +389,36 @@ final class SceneController
         $this->attachImage($p, $s, $name, $real, 'ai', $prompt);
         Flash::set('success', 'Gambar dibuat oleh ' . $r['model'] . ' dengan ' . count($refs) . ' foto referensi aset. Periksa konsistensinya sebelum menyetujui adegan.');
         Http::redirect("/projects/$uuid/scenes/{$s['id']}#gambar");
+    }
+
+    /** Pemeriksa Gambar AI: Owner menyetujui biaya kecil (tertulis di tombol), Gemini memeriksa gambar adegan. */
+    public function reviewImage(string $uuid, string $id): void
+    {
+        $p = $this->writable($uuid);
+        $s = $this->scene($p, $id);
+        $back = "/projects/$uuid/scenes/{$s['id']}#gambar";
+        if (empty($_POST['agree_cost'])) {
+            Flash::set('error', 'Setujui biaya pemeriksaan terlebih dahulu.');
+            Http::redirect($back);
+        }
+        @set_time_limit(120);
+        session_write_close();
+        try {
+            $r = \App\Services\ImageReview::run($p, $s);
+        } catch (GeminiException $e) {
+            session_start();
+            Flash::set('error', 'Pemeriksa Gambar AI: ' . $e->getMessage());
+            Http::redirect($back);
+        }
+        session_start();
+        \App\Core\Audit::log('image_review', 'scene', (int) $s['id'], ['status' => $r['status'], 'cost_idr' => $r['cost']]);
+        $cost = ' (biaya ±Rp ' . number_format($r['cost'], 0, ',', '.') . ')';
+        if ($r['status'] === 'ok') {
+            Flash::set('success', 'Pemeriksa Gambar AI: gambar lolos ✓' . $cost . '. Aman dibuat video.');
+        } else {
+            Flash::set('error', 'Pemeriksa Gambar AI menemukan ' . count($r['issues']) . ' masalah' . $cost . '. Lihat daftarnya di bawah gambar.');
+        }
+        Http::redirect($back);
     }
 
     public function useImage(string $uuid, string $id, string $img): void

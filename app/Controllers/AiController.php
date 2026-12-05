@@ -272,7 +272,16 @@ final class AiController
         $out = [];
         foreach ($items as $it) {
             $s = $it['scene'];
-            $out[(int) $s['scene_number']] = MotionCheck::check($s, AiProduction::aiAssets($s), $kind) + ['id' => (int) $s['id']];
+            $c = MotionCheck::check($s, AiProduction::aiAssets($s), $kind) + ['id' => (int) $s['id']];
+            if ($kind === 'video') {
+                // Video mengikuti gambar: gambar yang belum diperiksa / bermasalah ikut diperingatkan
+                $extra = \App\Services\ImageReview::videoWarnings($s);
+                if ($extra) {
+                    $c['warnings'] = array_merge($extra, $c['warnings']);
+                    $c['ok'] = false;
+                }
+            }
+            $out[(int) $s['scene_number']] = $c;
         }
         return $out;
     }

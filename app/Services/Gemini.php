@@ -267,6 +267,9 @@ final class Gemini
             'temperature' => $opt['temperature'] ?? 0.8,
             'maxOutputTokens' => $opt['max_tokens'] ?? 8192,
         ];
+        if (isset($opt['thinking_budget']) && str_starts_with($model, 'gemini-2.5')) {
+            $gen['thinkingConfig'] = ['thinkingBudget' => (int) $opt['thinking_budget']];
+        }
         if (!empty($opt['json'])) {
             $gen['responseMimeType'] = 'application/json';
             if (!empty($opt['schema'])) {
@@ -330,6 +333,7 @@ final class Gemini
         $usage = [
             'input' => (int) ($data['usageMetadata']['promptTokenCount'] ?? 0),
             'output' => (int) ($data['usageMetadata']['candidatesTokenCount'] ?? 0),
+            'thoughts' => (int) ($data['usageMetadata']['thoughtsTokenCount'] ?? 0),
         ];
         if (in_array($finish, ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION'], true) || trim($text) === '') {
             $msg = $finish && $finish !== 'STOP'
