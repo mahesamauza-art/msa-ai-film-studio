@@ -296,6 +296,128 @@ final class SceneController
         Http::redirect("/projects/$uuid/scenes/$sid#edit");
     }
 
+    /** Impor susunan adegan (JSON) — menyusun ulang banyak adegan sekaligus tanpa biaya AI. */
+    public function importForm(string $uuid): void
+    {
+        $p = $this->writable($uuid);
+        $names = [];
+        foreach (Asset::forProject((int) $p['id']) as $list) {
+            foreach ($list as $a) {
+                $names[] = $a['name'];
+            }
+        }
+        View::render('scenes/import', ['title' => 'Impor susunan adegan — ' . $p['title'], 'p' => $p, 'names' => $names]);
+    }
+
+    public function import(string $uuid): void
+    {
+        $p = $this->writable($uuid);
+        $pid = (int) $p['id'];
+        $back = "/projects/$uuid/scenes/import";
+        $data = json_decode((string) ($_POST['json'] ?? ''), true);
+        $items = is_array($data) ? ($data['scenes'] ?? (array_is_list($data) ? $data : null)) : null;
+        if (empty($_POST['agree']) || !is_array($items) || !$items) {
+            Flash::set('error', empty($_POST['agree']) ? 'Centang persetujuan dulu.' : 'JSON tidak valid. Bentuknya {"scenes":[{...}]} .');
+            Http::redirect($back);
+        }
+        $assets = [];
+        foreach (Asset::forProject($pid) as $type => $list) {
+            foreach ($list as $a) {
+                $assets[] = ['id' => (int) $a['id'], 'type' => $type, 'key' => mb_strtolower(trim($a['name']))];
+            }
+        }
+        $find = function (string $name, ?string $type = null) use ($assets): ?array {
+            $k = mb_strtolower(trim($name));
+            foreach ([fn($a) => $a['key'] === $k, fn($a) => str_starts_with($a['key'], $k), fn($a) => str_contains($a['key'], $k)] as $test) {
+                foreach ($assets as $a) {
+                    if (($type === null || $a['type'] === $type) && $test($a)) {
+                        return $a;
+                    }
+                }
+            }
+            return null;
+        };
+        $errors = [];
+        $done = [];
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+        try {
+            foreach ($items as $i => $it) {
+                $label = 'Item ' . ($i + 1);
+                if (!is_array($it)) {
+                    $errors[] = "$label bukan objek.";
+                    continue;
+                }
+                $dlgErr = [];
+                $dlg = Scene::parseDialogue((string) ($it['dialogue'] ?? ''), $dlgErr);
+                if ($dlgErr) {
+                    $errors[] = "$label: " . implode(' ', $dlgErr);
+                    continue;
+                }
+                if (!empty($it['new'])) {
+                    $all = Scene::forProject($pid);
+                    $num = ($all ? (int) end($all)['scene_number'] : 0) + 1;
+                    $sid = Database::insert('scenes', ['project_id' => $pid, 'script_id' => null, 'scene_number' => $num, 'title' => 'Adegan baru', 'duration_sec' => 8, 'dialogue' => '[]', 'created_by' => Auth::id()]);
+                    $s = Scene::find($sid, $pid);
+                } else {
+                    $s = null;
+                    foreach (Scene::forProject($pid) as $x) {
+                        if ((int) $x['scene_number'] === (int) ($it['scene'] ?? 0)) {
+                            $s = $x;
+                        }
+                    }
+                    if (!$s) {
+                        $errors[] = "$label: adegan nomor " . (int) ($it['scene'] ?? 0) . ' tidak ditemukan.';
+                        continue;
+                    }
+                    Scene::setStatus($s, 'revision_required', 'Disusun ulang lewat impor', ['revision_note' => 'Disusun ulang lewat impor (konsep baru)']);
+                }
+                $ids = [];
+                foreach ((array) ($it['assets'] ?? []) as $n) {
+                    $a = $find((string) $n);
+                    if ($a && $a['type'] !== 'location') {
+                        $ids[] = $a['id'];
+                    } elseif (!$a) {
+                        $errors[] = "$label: aset \"$n\" tidak dikenal (dilewati).";
+                    }
+                }
+                $loc = isset($it['location']) ? $find((string) $it['location'], 'location') : null;
+                $txt = fn(string $k, int $max = 4000) => isset($it[$k]) && trim((string) $it[$k]) !== '' ? mb_substr(trim((string) $it[$k]), 0, $max) : null;
+                $upd = [
+                    'title' => $txt('title', 200) ?? ('Adegan ' . $s['scene_number']),
+                    'heading' => $txt('heading', 255),
+                    'duration_sec' => max(2, min(60, (int) ($it['duration'] ?? 8))),
+                    'location_asset_id' => $loc['id'] ?? ($it['location'] ?? null ? null : $s['location_asset_id']),
+                    'visual_description' => $txt('visual'),
+                    'character_action' => $txt('action'),
+                    'camera' => $txt('camera', 1000),
+                    'mood' => $txt('mood', 200),
+                    'sound' => $txt('sound', 1000),
+                    'narration' => $txt('narration', 2000),
+                    'dialogue' => json_encode($dlg, JSON_UNESCAPED_UNICODE),
+                    'image_prompt' => null,
+                    'video_prompt' => null,
+                    'comment_user' => $txt('comment_text', 300) ? (ltrim((string) ($txt('comment_user', 80) ?? 'netizen'), '@')) : null,
+                    'comment_text' => $txt('comment_text', 300),
+                    'comment_until' => isset($it['comment_until']) && (float) $it['comment_until'] > 0 ? (float) $it['comment_until'] : null,
+                    'version' => (int) $s['version'] + 1,
+                ];
+                Database::update('scenes', $upd, 'id = ?', [$s['id']]);
+                Scene::setAssets((int) $s['id'], array_values(array_unique($ids)));
+                $this->rebuildPrompts($p, (int) $s['id']);
+                $done[] = (int) $s['scene_number'];
+            }
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            Flash::set('error', 'Impor dibatalkan, tidak ada yang berubah: ' . $e->getMessage());
+            Http::redirect($back);
+        }
+        Audit::log('scenes_imported', 'project', $pid, ['scenes' => $done]);
+        Flash::set($errors ? 'error' : 'success', 'Adegan ' . implode(', ', $done) . ' disusun ulang (status Perlu revisi).' . ($errors ? ' Catatan: ' . implode(' ', $errors) : ''));
+        Http::redirect("/projects/$uuid/storyboard");
+    }
+
     public function rebuild(string $uuid, string $id): void
     {
         $p = $this->writable($uuid);

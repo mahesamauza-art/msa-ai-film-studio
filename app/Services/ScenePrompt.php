@@ -275,8 +275,16 @@ final class ScenePrompt
         if ($dlg) {
             $lines[] = '';
             $lines[] = 'Dialog (ucapkan PERSIS kata per kata, logat ' . (($p['language'] ?? '') === 'plm' ? 'Melayu Musi / Palembang' : 'sesuai bahasa proyek') . '):';
+            $onScreen = array_map(fn($c) => mb_strtolower((string) $c['name']), $assets['character'] ?? []);
+            $off = [];
             foreach ($dlg as $d) {
                 $lines[] = $d['speaker'] . ($d['emotion'] !== '' ? ' (' . $d['emotion'] . ')' : '') . ': "' . $d['line'] . '"';
+                if (!in_array(mb_strtolower($d['speaker']), $onScreen, true)) {
+                    $off[$d['speaker']] = true;
+                }
+            }
+            if ($off) {
+                $lines[] = 'SUARA DARI BALIK KAMERA: ' . implode(', ', array_keys($off)) . ' TIDAK terlihat di layar (sudut pandang kamera HP / POV) — hanya suaranya yang terdengar; jangan menggambar tokoh ini atau mulut yang berbicara.';
             }
         }
         if ($s['narration']) {
