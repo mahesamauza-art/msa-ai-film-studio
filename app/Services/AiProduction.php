@@ -108,6 +108,11 @@ final class AiProduction
         if (!$m || !$m['image_id']) {
             return null;
         }
+        // Master beda waktu (mis. master sore, adegan magrib/malam) → AI cenderung menyalin cahayanya. Lewati.
+        $dark = fn(string $h) => (bool) preg_match('/\b(magrib|maghrib|malam|dini hari|subuh)\b/iu', $h);
+        if ($dark((string) $m['heading']) !== $dark((string) ($scene['heading'] ?? ''))) {
+            return null;
+        }
         $img = self::sceneImagePath(['uuid' => $m['uuid']], $m);
         return $img ? [$img[0], $img[1], (int) $m['scene_number']] : null;
     }
