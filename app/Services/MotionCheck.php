@@ -88,7 +88,7 @@ final class MotionCheck
             $free = (int) ($plan['kanan'] === null) + (int) ($plan['kiri'] === null);
             if (count($held) > 2) {
                 $warnings[] = mb_strtoupper($name) . ' memegang ' . count($held) . ' benda (' . implode(', ', $held) . ') padahal tangannya cuma dua. Letakkan salah satu (mis. piring di meja) atau pecah jadi dua adegan.';
-            } elseif ($gest && count($gest) > $free) {
+            } elseif ($gest && count($gest) > $free && !preg_match('/\b(melepas|meletakkan|menaruh|menyandarkan)\b/u', mb_strtolower($t))) {
                 $warnings[] = mb_strtoupper($name) . ' diminta ' . implode(' + ', $gest) . ' sambil memegang ' . implode(' & ', $held) . ' — tangan tidak cukup. Tulis tangan mana yang dipakai, atau kurangi satu aksi.';
             }
             if (preg_match('/\bmencicipi\b/u', $t) && !in_array('sendok', $held, true) && count($held) >= 2) {
