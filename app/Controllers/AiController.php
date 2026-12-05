@@ -311,7 +311,7 @@ final class AiController
                     continue;
                 }
                 if ($regen && $sceneParam === 'all' && (int) $s['id'] === AiProduction::masterSceneId((int) $p['id'])) {
-                    $skipped[] = [$n, 'adegan master ruangan (tidak ikut dibuat ulang)'];
+                    $skipped[] = [$n, 'adegan master latar (tidak ikut dibuat ulang)'];
                     continue;
                 }
                 if ($s['image_id'] && !$regen) {

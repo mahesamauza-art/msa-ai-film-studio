@@ -67,7 +67,7 @@ final class AiProduction
         $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
         if ($m = self::masterImage($scene)) {
             $urls[] = AIport::uploadImage($m[0], $m[1]);
-            $legend[] = 'Gambar referensi 1 = MASTER RUANGAN (gambar adegan ' . $m[2] . ')';
+            $legend[] = 'Gambar referensi 1 = MASTER LATAR (gambar adegan ' . $m[2] . ')';
         }
         // Karakter dulu, lalu lokasi, lalu properti — urutan sama dengan keterangan di prompt
         foreach (['character', 'location', 'prop'] as $type) {
@@ -210,7 +210,7 @@ final class AiProduction
         $names = ['character' => 'karakter', 'location' => 'lokasi', 'prop' => 'properti'];
         if ($m = self::masterImage($scene)) {
             $refs[] = [$m[1], $m[0]];
-            $legend[] = 'Gambar referensi 1 = MASTER RUANGAN (gambar adegan ' . $m[2] . ')';
+            $legend[] = 'Gambar referensi 1 = MASTER LATAR (gambar adegan ' . $m[2] . ')';
         }
         $assets = self::aiAssets($scene);
         foreach (['character', 'location', 'prop'] as $type) {
@@ -362,14 +362,14 @@ final class AiProduction
     {
         $chars = array_map(fn($a) => mb_strtoupper($a['name']) . ($a['summary'] ? ' (' . rtrim(mb_substr(trim($a['summary']), 0, 80), '. ') . ')' : ''), self::aiAssets($scene)['character'] ?? []);
         $out = [];
-        $hasMaster = $legend && str_contains($legend[0], 'MASTER RUANGAN');
+        $hasMaster = $legend && str_contains($legend[0], 'MASTER LATAR');
         if ($hasMaster) {
-            $out[] = 'MASTER RUANGAN (paling penting): gambar referensi 1 = ruangan & sudut kamera yang SAMA. Tiru persis posisi ranjang/kasur, kelambu, jendela, lemari, jam, lampu, tikar, dan pencahayaan; jangan pindah/tambah/hapus perabot. Yang berubah hanya pose, aksi, ekspresi tokoh (dan langit di jendela sesuai jam).';
+            $out[] = 'MASTER LATAR (paling penting): gambar referensi 1 = tempat yang SAMA. Tiru persis desain bangunan, warna cat, atap, tiang, dinding, jendela, lantai, perabot, sungai, desa seberang, dan papan nama — jangan pindah, tambah, atau hapus. Bila sudut kamera adegan ini sama dengan master, tiru juga tata letaknya. Sudut kamera, waktu, langit, dan PENCAHAYAAN mengikuti adegan ini (bukan master). Tokoh yang ada di master hanya digambar bila tokoh itu disebut di adegan ini.';
         }
         if ($legend) {
             $out[] = 'KETERANGAN GAMBAR REFERENSI: ' . implode('; ', $legend) . '. Tiru wajah, rambut, pakaian, dan bentuk persis dari referensinya masing-masing.';
             $out[] = $hasMaster
-                ? 'Referensi karakter/properti adalah lembar desain — pakai hanya untuk desain tokoh & benda, jangan salin pose, latar polos, atau tulisannya. Latar = master ruangan.'
+                ? 'Referensi karakter/properti adalah lembar desain — pakai hanya untuk desain tokoh & benda, jangan salin pose, latar polos, atau tulisannya. Latar = master latar.'
                 : 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar sesuai judul adegan (bukan latar polos).';
         }
         if ($chars) {
@@ -378,7 +378,7 @@ final class AiProduction
                 $out[] = 'IKUTI "PEMERAN & AKSI": aksi, pose, ekspresi, dan benda yang dipegang setiap tokoh persis seperti tertulis untuk tokoh itu — jangan dipindah ke tokoh lain.';
             }
         }
-        $out[] = 'JANGAN menambah hewan atau benda lain yang tidak disebut di adegan ini (mis. kucing, teko, senter, korek, obat nyamuk) — kecuali sudah ada di master ruangan. Kelambu tetap tergantung sebagai kelambu, tidak dipakai sebagai selimut.';
+        $out[] = 'JANGAN menambah orang, hewan, atau benda lain yang tidak disebut di adegan ini (mis. kucing, teko, senter, korek, obat nyamuk) — kecuali sudah ada di master latar sebagai bagian bangunan/perabot.';
         $out[] = 'FORMAT: satu gambar tunggal penuh (satu adegan, satu sudut kamera) — BUKAN kolase, bukan panel komik, bukan grid, bukan character sheet. Gaya gambar sama dengan gambar referensi.';
         return "\n\n" . implode("\n", $out);
     }

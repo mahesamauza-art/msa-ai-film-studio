@@ -68,18 +68,18 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
                 $nApproved = count(array_filter($scenes, fn($s) => in_array($s['status'], ['approved', 'waiting_approval'], true) && !$s['video_path']));
                 ?>
                 <details class="text-xs rounded-lg border border-white/10 p-2" <?= ($mId || $alw) ? '' : 'open' ?>>
-                    <summary class="cursor-pointer text-slate-200 font-medium">🎯 Konsistensi film <?= $mId ? '· master ruangan: adegan ' . (int) (array_values(array_filter($scenes, fn($s) => (int) $s['id'] === $mId))[0]['scene_number'] ?? 0) : '· belum diatur' ?></summary>
+                    <summary class="cursor-pointer text-slate-200 font-medium">🎯 Konsistensi film <?= $mId ? '· master latar: adegan ' . (int) (array_values(array_filter($scenes, fn($s) => (int) $s['id'] === $mId))[0]['scene_number'] ?? 0) : '· belum diatur' ?></summary>
                     <form method="post" action="<?= url($base . '/ai/consistency') ?>" class="mt-3 space-y-3">
                         <?= csrf_field() ?>
                         <div>
-                            <label class="label">Master ruangan (gambar contoh tata letak untuk semua adegan)</label>
+                            <label class="label">Master latar (gambar contoh tempat untuk semua adegan)</label>
                             <select name="master_scene" class="input text-xs">
                                 <option value="0">— tidak ada —</option>
                                 <?php foreach ($withImg as $s): ?>
                                     <option value="<?= (int) $s['id'] ?>" <?= (int) $s['id'] === $mId ? 'selected' : '' ?>>Adegan <?= (int) $s['scene_number'] ?> — <?= e(mb_substr((string) $s['visual_description'], 0, 50)) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <p class="text-[11px] text-slate-500 mt-1">Pilih gambar adegan yang ruangannya paling benar. Gambar itu ikut dikirim sebagai referensi pertama: ranjang, jendela, lemari, lampu, dan sudut kamera ditiru persis.</p>
+                            <p class="text-[11px] text-slate-500 mt-1">Pilih gambar adegan yang tempat &amp; latarnya paling benar. Gambar itu dikirim sebagai referensi pertama: bangunan, warna, perabot, dan pemandangan ditiru persis; sudut kamera, waktu, dan cahaya tetap mengikuti tiap adegan.</p>
                         </div>
                         <?php if ($pAssets): ?>
                             <div class="space-y-2">

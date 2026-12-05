@@ -95,7 +95,7 @@ final class ImageReview
             . "6. Properti muncul lebih dari satu kali, atau ada benda/hewan menonjol yang tidak disebut.\n"
             . "7. Wajah/tubuh cacat (mata, mulut, leher, kaki melayang atau menembus lantai).\n"
             . "8. Ada teks, subtitle, atau watermark (papan nama yang disebut di adegan boleh).\n"
-            . ($refs ? "9. LATAR BELAKANG tidak konsisten dengan referensi lokasi / master ruangan: warna atau bentuk rumah rakit, atap, dinding, jendela, desa seberang sungai, papan nama, pohon, atau arah pemandangan berubah.\n"
+            . ($refs ? "9. LATAR BELAKANG tidak konsisten dengan referensi lokasi / master latar: warna atau bentuk rumah rakit, atap, dinding, jendela, desa seberang sungai, papan nama, atau pohon berubah (beda waktu, langit, pencahayaan, atau sudut kamera BUKAN masalah).\n"
                 . "10. Tokoh tidak sama dengan referensi karakter (wajah, rambut, pakaian, warna HP/properti berubah).\n" : '')
             . "Bila semuanya wajar, verdict = \"ok\" dan issues kosong. Tulis issues dalam bahasa Indonesia singkat, sebut tangan/benda yang salah.";
 
