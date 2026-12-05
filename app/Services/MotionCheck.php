@@ -68,6 +68,23 @@ final class MotionCheck
             $held = self::heldObjects($t);
             $gest = self::gestures($t);
             $plan = self::assign($held);
+            // Sisi yang DITULIS di adegan ("tangan kanan menggenggam HP", "tangan kiri melambai") selalu menang
+            foreach (self::explicitSides($t) as $side => $what) {
+                $other = $side === 'kanan' ? 'kiri' : 'kanan';
+                if (isset($what['obj'])) {
+                    if ($plan[$other] === $what['obj']) {
+                        $plan[$other] = $plan[$side];
+                    }
+                    $plan[$side] = $what['obj'];
+                }
+                if (isset($what['gesture'])) {
+                    if ($plan[$side] !== null && $plan[$other] === null) {
+                        $plan[$other] = $plan[$side];
+                    }
+                    $plan[$side] = null;
+                    $plan['fixed_' . $side] = $what['gesture'];
+                }
+            }
             $free = (int) ($plan['kanan'] === null) + (int) ($plan['kiri'] === null);
             if (count($held) > 2) {
                 $warnings[] = mb_strtoupper($name) . ' memegang ' . count($held) . ' benda (' . implode(', ', $held) . ') padahal tangannya cuma dua. Letakkan salah satu (mis. piring di meja) atau pecah jadi dua adegan.';
@@ -126,6 +143,13 @@ final class MotionCheck
             if ($h['kiri']) {
                 $parts[] = 'tangan kiri menggenggam ' . $h['kiri'];
             }
+            foreach (['kanan', 'kiri'] as $sd) {
+                if (!empty($h['fixed_' . $sd])) {
+                    $parts[] = 'tangan ' . $sd . ' ' . $h['fixed_' . $sd];
+                    $h[$sd] = $h['fixed_' . $sd];
+                    $h['gestures'] = array_values(array_diff($h['gestures'], [$h['fixed_' . $sd]]));
+                }
+            }
             foreach ($h['gestures'] as $g) {
                 $side = $h['kanan'] === null ? 'kanan' : ($h['kiri'] === null ? 'kiri' : null);
                 if ($side) {
@@ -183,6 +207,29 @@ final class MotionCheck
             }
         }
         return $own;
+    }
+
+    /** "tangan kanan menggenggam HP" / "tangan kiri melambai" → [sisi => ['obj'=>..]|['gesture'=>..]] */
+    private static function explicitSides(string $t): array
+    {
+        $low = mb_strtolower($t);
+        $out = [];
+        $nouns = implode('|', array_map(fn($k) => preg_quote($k, '/'), array_keys(self::HELD)));
+        if (preg_match_all('/tangan\s*(kanan|kiri)(?:nya)?\s+(?:' . self::HOLD_VERBS . ')\s+(?:\S+\s+){0,4}?(' . $nouns . ')\b/u', $low, $m, PREG_SET_ORDER)) {
+            foreach ($m as $x) {
+                $out[$x[1]]['obj'] = self::HELD[$x[2]][0];
+            }
+        }
+        foreach (self::GESTURES as $k => $label) {
+            if (preg_match('/tangan\s*(kanan|kiri)(?:nya)?\s+(?:\S+\s+){0,2}?' . preg_quote($k, '/') . '/u', $low, $g)) {
+                $out[$g[1]]['gesture'] = $label;
+            }
+            if (preg_match('/kedua\s+tangan(?:nya)?\s+(?:\S+\s+){0,2}?' . preg_quote($k, '/') . '/u', $low)) {
+                $out['kanan']['gesture'] = $label;
+                $out['kiri']['gesture'] = $label;
+            }
+        }
+        return $out;
     }
 
     /** Benda yang dipegang (urut kemunculan, tanpa duplikat). */

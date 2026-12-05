@@ -55,7 +55,7 @@ $pname = $provider === 'gemini' ? 'Gemini (Veo)' : 'AIport';
                 <?php foreach ($checks as $n => $c): ?>
                     <div class="text-xs border-t border-white/5 pt-2">
                         <div class="text-slate-200">Adegan <?= (int) $n ?> <?= $c['ok'] ? '<span class="text-emerald-300">✓</span>' : '<span class="text-amber-300">⚠</span>' ?></div>
-                        <?php foreach ($c['hands'] as $who => $h): $k = $h['kanan']; $l = $h['kiri']; if ($h['gestures']) { if ($k === null) { $k = $h['gestures'][0]; } elseif ($l === null) { $l = $h['gestures'][0]; } } ?>
+                        <?php foreach ($c['hands'] as $who => $h): $k = $h['kanan'] ?? ($h['fixed_kanan'] ?? null); $l = $h['kiri'] ?? ($h['fixed_kiri'] ?? null); if ($h['gestures'] && empty($h['fixed_kanan']) && empty($h['fixed_kiri'])) { if ($k === null) { $k = $h['gestures'][0]; } elseif ($l === null) { $l = $h['gestures'][0]; } } ?>
                             <div class="text-slate-400"><?= e($who) ?>: tangan kanan <?= e($k ?? 'bebas') ?> · tangan kiri <?= e($l ?? 'bebas') ?></div>
                         <?php endforeach; ?>
                         <?php foreach ($c['warnings'] as $w): ?><div class="text-amber-200">⚠ <?= e($w) ?></div><?php endforeach; ?>

@@ -73,7 +73,7 @@ final class ImageReview
 
         $plan = [];
         foreach ($mc['hands'] as $who => $h) {
-            $plan[] = "- $who: tangan kanan " . ($h['kanan'] ?? ($h['gestures'][0] ?? 'bebas')) . ', tangan kiri ' . ($h['kiri'] ?? 'bebas');
+            $plan[] = "- $who: tangan kanan " . ($h['kanan'] ?? ($h['fixed_kanan'] ?? 'bebas')) . ', tangan kiri ' . ($h['kiri'] ?? ($h['fixed_kiri'] ?? 'bebas'));
         }
         $chars = array_map(fn($c) => '- ' . $c['name'] . ': ' . $c['summary'], $assets['character'] ?? []);
         $props = array_map(fn($p) => '- ' . $p['name'], $assets['prop'] ?? []);
