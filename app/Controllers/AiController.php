@@ -295,7 +295,9 @@ final class AiController
     {
         $scenes = Scene::forProject((int) $p['id']);
         if ($sceneParam !== 'all') {
-            $scenes = array_values(array_filter($scenes, fn($s) => (int) $s['id'] === (int) $sceneParam));
+            // Satu id atau beberapa id dipisah koma (mis. scene=29,30,46)
+            $want = array_map('intval', array_filter(explode(',', $sceneParam), 'strlen'));
+            $scenes = array_values(array_filter($scenes, fn($s) => in_array((int) $s['id'], $want, true)));
         }
         $items = $skipped = [];
         foreach ($scenes as $s) {

@@ -8,7 +8,7 @@ $blocked = !$configured || !$items || ($balance !== null && $balance < $total);
 $pname = $provider === 'gemini' ? 'Gemini (Veo)' : 'AIport';
 ?>
 <div class="max-w-2xl space-y-5">
-    <a href="<?= url($sceneParam === 'all' ? $base . '/storyboard' : $base . '/scenes/' . (int) $sceneParam) ?>" class="text-sm text-slate-400 hover:text-white">← Kembali</a>
+    <a href="<?= url(($sceneParam === 'all' || str_contains($sceneParam, ',')) ? $base . '/storyboard' : $base . '/scenes/' . (int) $sceneParam) ?>" class="text-sm text-slate-400 hover:text-white">← Kembali</a>
 
     <section class="card p-5 sm:p-6 space-y-4">
         <div>
