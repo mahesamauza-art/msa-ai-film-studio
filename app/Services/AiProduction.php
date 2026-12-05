@@ -372,6 +372,9 @@ final class AiProduction
                 ? 'Referensi karakter/properti adalah lembar desain — pakai hanya untuk desain tokoh & benda, jangan salin pose, latar polos, atau tulisannya. Latar = master latar.'
                 : 'PENTING: referensi karakter adalah LEMBAR DESAIN (character sheet) — pakai hanya untuk desain tokohnya. JANGAN menyalin tata letak, deretan pose, latar polos, atau tulisan dari lembar itu. Buat ADEGAN BARU sesuai "Yang terlihat", dengan latar sesuai judul adegan (bukan latar polos).';
         }
+        if (!$chars) {
+            $out[] = 'TANPA ORANG: adegan ini sudut pandang kamera HP (POV) — TIDAK ADA orang, tokoh, punggung, kepala, atau tangan siapa pun di gambar. Hanya tempat, benda, dan pemandangan.';
+        }
         if ($chars) {
             $out[] = 'JUMLAH ORANG DI GAMBAR: maksimal ' . count($chars) . ' — ' . implode(', ', $chars) . '. Setiap tokoh hanya muncul SATU kali. Jangan menggandakan tokoh, jangan menambah orang lain, jangan menukar usia atau jenis kelamin tokoh.';
             if (count($chars) > 1) {
