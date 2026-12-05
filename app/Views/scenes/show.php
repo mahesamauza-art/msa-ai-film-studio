@@ -134,6 +134,28 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                 <?php endif; ?>
             </section>
 
+            <?php if (!$p['archived_at']): ?>
+            <section class="card p-5 space-y-3" id="komentar">
+                <h3 class="section-title">💬 Komentar netizen (opsional)</h3>
+                <p class="text-[11px] text-slate-500">Gelembung komentar gaya TikTok ditempel di atas video saat "6. Jadi film" — huruf rapi, tidak digambar AI, tanpa biaya. Bisa diubah walau adegan terkunci.</p>
+                <form method="post" action="<?= url($sb . '/comment') ?>" class="space-y-2">
+                    <?= csrf_field() ?>
+                    <div class="grid grid-cols-[1fr_90px] gap-2">
+                        <div><label class="label">Nama akun</label><input class="input" name="comment_user" value="<?= e((string) ($s['comment_user'] ?? '')) ?>" placeholder="mis. Hafis Indri"></div>
+                        <div><label class="label">Tampil (dtk)</label><input class="input" name="comment_until" inputmode="decimal" value="<?= $s['comment_until'] !== null && isset($s['comment_until']) ? e((string) (float) $s['comment_until']) : '' ?>" placeholder="semua"></div>
+                    </div>
+                    <div><label class="label">Isi komentar</label><textarea class="input min-h-16" name="comment_text" maxlength="300" placeholder="Kosongkan untuk menghapus"><?= e((string) ($s['comment_text'] ?? '')) ?></textarea></div>
+                    <button class="btn btn-secondary text-sm">Simpan komentar</button>
+                </form>
+                <?php if (!empty($s['comment_text'])): ?>
+                    <div class="rounded-xl bg-white text-slate-900 p-3 max-w-xs shadow">
+                        <div class="text-[11px] text-slate-500">Membalas komentar <?= e((string) $s['comment_user']) ?></div>
+                        <div class="text-sm font-semibold"><?= e((string) $s['comment_text']) ?></div>
+                    </div>
+                <?php endif; ?>
+            </section>
+            <?php endif; ?>
+
             <section class="card p-5 space-y-3" id="ai">
                 <h3 class="section-title">⚡ Produksi otomatis (AIport / Gemini)</h3>
                 <?php foreach ($aiJobs as $j): ?>

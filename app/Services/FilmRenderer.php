@@ -143,6 +143,7 @@ final class FilmRenderer
                 $style = 'FontName=DejaVu Sans,FontSize=' . ($w < $h ? 9 : 14) . ',PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=1.5,Shadow=0,MarginV=' . ($w < $h ? 38 : 18) . ',WrapStyle=0';
                 $vf .= ",subtitles=s$n.srt" . ($font ? ':fontsdir=' . $font : '') . ":force_style='" . $style . "'";
             }
+            $vf .= self::commentFilter($scene, $n, $w, $h, $dur);
             $vf .= ',format=yuv420p[v]';
             $mix = ['[1:a]anull[base]'];
             $labels = ['[base]'];
@@ -309,6 +310,62 @@ final class FilmRenderer
         $out = [];
         @exec(escapeshellarg($probe) . ' -v error -select_streams a -show_entries stream=index -of csv=p=0 ' . escapeshellarg($path) . ' 2>/dev/null', $out);
         return trim(implode('', $out)) !== '';
+    }
+
+    /**
+     * Gelembung "Membalas komentar …" (gaya TikTok): kotak putih + nama akun abu-abu + isi komentar hitam.
+     * Teks dibaca dari file (expansion=none) sehingga tanda baca apa pun aman. Emoji dibuang (font tidak punya).
+     */
+    private static function commentFilter(array $scene, int $n, int $w, int $h, float $dur): string
+    {
+        $text = trim((string) ($scene['comment_text'] ?? ''));
+        if ($text === '') {
+            return '';
+        }
+        $reg = self::fontFile(false);
+        $bold = self::fontFile(true) ?? $reg;
+        if ($reg === null) {
+            return ''; // tanpa font, lewati (render tetap jalan)
+        }
+        $strip = fn(string $x) => trim((string) preg_replace('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]/u', '', $x));
+        $user = $strip((string) ($scene['comment_user'] ?? 'netizen')) ?: 'netizen';
+        $body = $strip($text);
+        $k = $w / 720;
+        $fsHead = (int) round(22 * $k);
+        $fsBody = (int) round(30 * $k);
+        $pad = (int) round(22 * $k);
+        $x = (int) round(36 * $k);
+        $y = (int) round($h * 0.16);
+        $maxChars = max(12, (int) floor(($w - 2 * $x - 2 * $pad) / ($fsBody * 0.68)));
+        $lines = explode("\n", wordwrap($body, $maxChars, "\n", true));
+        $head = 'Membalas komentar ' . $user;
+        $longest = max(mb_strlen($head) * $fsHead * 0.6, max(array_map(fn($l) => mb_strlen($l), $lines)) * $fsBody * 0.68);
+        $boxW = (int) min($w - 2 * $x, $longest + 2 * $pad);
+        $lineH = (int) round($fsBody * 1.3);
+        $boxH = $pad + $fsHead + (int) round(10 * $k) + count($lines) * $lineH + $pad - (int) round(6 * $k);
+        file_put_contents("ch$n.txt", $head);
+        file_put_contents("cb$n.txt", implode("\n", $lines));
+        $until = (float) ($scene['comment_until'] ?? 0);
+        $end = $until > 0 ? min($until, $dur) : $dur;
+        $en = "enable='between(t,0.2," . round($end, 2) . ")'";
+        $esc = fn(string $f) => str_replace([':', "'"], ['\\:', "\\'"], $f);
+        return ",drawbox=x=$x:y=$y:w=$boxW:h=$boxH:color=white@0.96:t=fill:$en"
+            . ",drawbox=x=$x:y=$y:w=" . (int) round(6 * $k) . ":h=$boxH:color=0xFE2C55@1:t=fill:$en"
+            . ",drawtext=fontfile=" . $esc($reg) . ":textfile=ch$n.txt:expansion=none:fontsize=$fsHead:fontcolor=0x6B7280:x=" . ($x + $pad) . ':y=' . ($y + $pad) . ":$en"
+            . ",drawtext=fontfile=" . $esc($bold) . ":textfile=cb$n.txt:expansion=none:fontsize=$fsBody:fontcolor=0x111827:line_spacing=" . (int) round($lineH - $fsBody) . ':x=' . ($x + $pad) . ':y=' . ($y + $pad + $fsHead + (int) round(10 * $k)) . ":$en";
+    }
+
+    private static function fontFile(bool $bold): ?string
+    {
+        $names = $bold ? ['DejaVuSans-Bold.ttf', 'LiberationSans-Bold.ttf'] : ['DejaVuSans.ttf', 'LiberationSans-Regular.ttf'];
+        foreach (['/usr/share/fonts/truetype/dejavu', '/usr/share/fonts/truetype/liberation', '/usr/share/fonts/TTF', '/usr/share/fonts/dejavu'] as $d) {
+            foreach ($names as $f) {
+                if (is_file("$d/$f")) {
+                    return "$d/$f";
+                }
+            }
+        }
+        return null;
     }
 
     private static function fontDir(): ?string

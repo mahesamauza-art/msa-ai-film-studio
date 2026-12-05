@@ -421,6 +421,23 @@ final class SceneController
         Http::redirect($back);
     }
 
+    /** Komentar netizen (pasca-produksi): boleh diubah walau adegan terkunci — tidak memengaruhi gambar/video AI. */
+    public function comment(string $uuid, string $id): void
+    {
+        $p = $this->writable($uuid);
+        $s = $this->scene($p, $id);
+        $user = trim(ltrim(mb_substr(trim((string) ($_POST['comment_user'] ?? '')), 0, 80), '@'));
+        $text = mb_substr(trim((string) ($_POST['comment_text'] ?? '')), 0, 300);
+        $until = (float) str_replace(',', '.', (string) ($_POST['comment_until'] ?? ''));
+        $data = $text === ''
+            ? ['comment_user' => null, 'comment_text' => null, 'comment_until' => null]
+            : ['comment_user' => $user !== '' ? $user : 'netizen', 'comment_text' => $text, 'comment_until' => $until > 0 ? min(60, $until) : null];
+        Database::update('scenes', $data, 'id = ?', [$s['id']]);
+        Audit::log('scene_comment', 'scene', (int) $s['id'], ['set' => $text !== '']);
+        Flash::set('success', $text === '' ? 'Komentar netizen dihapus.' : 'Komentar netizen disimpan. Gelembungnya ditempel saat "6. Jadi film".');
+        Http::redirect("/projects/$uuid/scenes/{$s['id']}#komentar");
+    }
+
     public function useImage(string $uuid, string $id, string $img): void
     {
         $p = $this->writable($uuid);

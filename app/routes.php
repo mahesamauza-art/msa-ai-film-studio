@@ -101,6 +101,7 @@ $r->post('/projects/{uuid}/scenes/{id:\d+}/status', [SceneController::class, 'st
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image', [SceneController::class, 'uploadImage']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image/ai', [SceneController::class, 'generateImage']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image/review', [SceneController::class, 'reviewImage']);
+$r->post('/projects/{uuid}/scenes/{id:\d+}/comment', [SceneController::class, 'comment']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/image/{img:\d+}/use', [SceneController::class, 'useImage']);
 $r->get('/media/scene/{id:\d+}/{img:\d+}', [SceneController::class, 'media']);
 
