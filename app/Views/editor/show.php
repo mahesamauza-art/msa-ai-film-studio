@@ -36,7 +36,7 @@ $busy = array_filter($renders, fn($r) => in_array($r['status'], ['queued', 'runn
         <?php else: ?>
             <form method="post" action="<?= url($base . '/editor/render') ?>" class="space-y-3 border-t border-white/5 pt-4" data-loading="Memulai render…">
                 <?= csrf_field() ?>
-                <label class="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" name="subtitles" value="1" checked class="mt-0.5"> <span>Subtitle dari dialog naskah (persis tulisan Anda) — ditempel di video, juga tersedia file .srt</span></label>
+                <label class="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" name="subtitles" value="1" class="mt-0.5"> <span>Subtitle dari dialog naskah (persis tulisan Anda) — ditempel di video, juga tersedia file .srt</span></label>
                 <label class="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" name="music" value="1" <?= $music ? 'checked' : 'disabled' ?> class="mt-0.5"> <span>Musik latar <?= $music ? '(' . e($music['label']) . ', ' . (int) $music['volume'] . '%)' : '— belum ada, unggah di <a class="text-accent-400" href="' . url($base . '/sound') . '">Sound Studio</a>' ?></span></label>
                 <label class="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" name="skip_empty" value="1" class="mt-0.5"> <span>Lewati adegan yang belum punya gambar/video (jika tidak dicentang: layar hitam)</span></label>
                 <button class="btn btn-primary w-full justify-center">🎞️ Render film sekarang</button>
