@@ -56,7 +56,6 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-primary text-xs">🖼️ Gambar semua adegan</a>
-                    <a href="<?= url($base . '/ai/confirm?kind=video&scene=all') ?>" class="btn btn-secondary text-xs">🎬 Video adegan disetujui</a>
                 </div>
 
                 <?php
@@ -111,8 +110,6 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
                                     <?= csrf_field() ?><button class="btn btn-ghost text-xs">✨ Gambar pakai Gemini</button>
                                 </form>
                             <?php endif; ?>
-                            <a href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=all') ?>" class="btn btn-ghost text-xs">🎬 Video pakai Gemini Veo</a>
-                            <a href="<?= url($base . '/flow') ?>" class="btn btn-ghost text-xs">🎬 Video gratis lewat Flow</a>
                         </div>
                         <?php $co = \App\Services\AiProduction::charsOnly((int) $p['id']); ?>
                         <form method="post" action="<?= url($base . '/ai/mode') ?>" class="flex flex-wrap items-center gap-2">

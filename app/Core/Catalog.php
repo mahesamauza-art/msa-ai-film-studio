@@ -69,9 +69,7 @@ final class Catalog
             ['1. Naskah', '/scriptwriter', 'M4 20h4L19 9l-4-4L4 16v4z', []],
             ['2. Karakter & aset', '/characters', 'M12 12a4 4 0 100-8 4 4 0 000 8zm-7 9a7 7 0 0114 0', ['/locations', '/props']],
             ['3. Adegan & gambar', '/storyboard', 'M3 5h8v6H3zM13 5h8v6h-8zM3 13h8v6H3zM13 13h8v6h-8z', ['/scenes', '/images']],
-            ['4. Video', '/flow', 'M5 4l14 8-14 8V4z', []],
-            ['5. Suara & musik', '/voice', 'M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3', ['/sound']],
-            ['6. Jadi film', '/editor', 'M6 3v18M18 3v18M3 8h6M3 16h6M15 8h6M15 16h6', ['/export']],
+            // v0.12: menu Video, Suara & musik, Jadi film disembunyikan (halaman tetap ada lewat URL; data tidak dihapus)
             'Sistem',
             ['Koneksi API', '/api-connections', 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1', []],
             ['Pengaturan', '/settings', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-2.9-1.2l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003 15H3a2 2 0 110-4h.1a1.7 1.7 0 001.2-2.9l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 009 4.1V4a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1A1.7 1.7 0 0021 11h.1a2 2 0 110 4H21z', []],

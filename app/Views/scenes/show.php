@@ -134,30 +134,10 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                 <?php endif; ?>
             </section>
 
-            <?php if (!$p['archived_at']): ?>
-            <section class="card p-5 space-y-3" id="komentar">
-                <h3 class="section-title">💬 Komentar netizen (opsional)</h3>
-                <p class="text-[11px] text-slate-500">Gelembung komentar gaya TikTok ditempel di atas video saat "6. Jadi film" — huruf rapi, tidak digambar AI, tanpa biaya. Bisa diubah walau adegan terkunci.</p>
-                <form method="post" action="<?= url($sb . '/comment') ?>" class="space-y-2">
-                    <?= csrf_field() ?>
-                    <div class="grid grid-cols-[1fr_90px] gap-2">
-                        <div><label class="label">Nama akun</label><input class="input" name="comment_user" value="<?= e((string) ($s['comment_user'] ?? '')) ?>" placeholder="mis. Hafis Indri"></div>
-                        <div><label class="label">Tampil (dtk)</label><input class="input" name="comment_until" inputmode="decimal" value="<?= $s['comment_until'] !== null && isset($s['comment_until']) ? e((string) (float) $s['comment_until']) : '' ?>" placeholder="semua"></div>
-                    </div>
-                    <div><label class="label">Isi komentar</label><textarea class="input min-h-16" name="comment_text" maxlength="300" placeholder="Kosongkan untuk menghapus"><?= e((string) ($s['comment_text'] ?? '')) ?></textarea></div>
-                    <button class="btn btn-secondary text-sm">Simpan komentar</button>
-                </form>
-                <?php if (!empty($s['comment_text'])): ?>
-                    <div class="rounded-xl bg-white text-slate-900 p-3 max-w-xs shadow">
-                        <div class="text-[11px] text-slate-500">Membalas komentar <?= e((string) $s['comment_user']) ?></div>
-                        <div class="text-sm font-semibold"><?= e((string) $s['comment_text']) ?></div>
-                    </div>
-                <?php endif; ?>
-            </section>
-            <?php endif; ?>
+            <?php /* v0.12: komentar netizen disembunyikan (data tetap) */ ?>
 
             <section class="card p-5 space-y-3" id="ai">
-                <h3 class="section-title">⚡ Produksi otomatis (AIport / Gemini)</h3>
+                <h3 class="section-title">⚡ Buat gambar otomatis (AIport)</h3>
                 <?php foreach ($aiJobs as $j): ?>
                     <div class="rounded-xl bg-ink-850 p-3 text-sm flex items-center gap-3" data-job-poll="<?= url($base . '/ai/jobs/' . $j['id']) ?>">
                         <span class="spinner !h-5 !w-5 !border-2" data-job-spinner></span>
@@ -165,7 +145,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                         <span class="text-[11px] text-slate-500 text-right">±Rp <?= number_format((int) $j['estimated_idr'], 0, ',', '.') ?><br>dikirim <?= e(time_ago($j['created_at'])) ?></span>
                     </div>
                 <?php endforeach; ?>
-                <?php if ($s['video_path']): ?>
+                <?php if (false && $s['video_path']): ?>
                     <div class="space-y-1">
                         <div class="text-xs text-slate-500">Video adegan</div>
                         <video controls playsinline preload="metadata" class="w-full max-w-xs rounded-xl bg-black" src="<?= url('/media/scene-video/' . $s['id']) ?>"></video>
@@ -176,14 +156,14 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                     <?php if ($editable): ?>
                         <a class="btn btn-secondary text-sm" href="<?= url($base . '/ai/confirm?kind=image&scene=' . $s['id'] . ($s['image_id'] ? '&regen=1' : '')) ?>">🖼️ <?= $s['image_id'] ? 'Buat ulang gambar' : 'Buat gambar' ?> (AIport)</a>
                     <?php endif; ?>
-                    <?php if (in_array($st, ['approved', 'completed'], true) && $s['image_id']): ?>
+                    <?php if (false): ?>
                         <a class="btn btn-primary text-sm" href="<?= url($base . '/ai/confirm?kind=video&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (AIport)</a>
                         <a class="btn btn-secondary text-sm" href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (Gemini Veo)</a>
                     <?php endif; ?>
                 </div>
                 <p class="text-[11px] text-slate-500">
                     <?= $editable ? 'Gambar dibuat dari "Prompt gambar" + foto utama aset sebagai referensi. ' : '' ?>
-                    Video hanya untuk adegan yang sudah disetujui dan punya gambar. Selalu ada perkiraan biaya & persetujuan dulu.
+                    Selalu ada perkiraan biaya & persetujuan dulu. Video dibuat di luar aplikasi (Flow / Dreamina) dengan "Prompt video" di bawah.
                 </p>
                 <?php endif; ?>
             </section>
@@ -208,7 +188,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
 
             <section class="card p-5 space-y-4" id="prompts">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="section-title">Prompt untuk Google Flow</h3>
+                    <h3 class="section-title">Prompt untuk Flow / Dreamina</h3>
                     <?php if ($editable): ?>
                         <form method="post" action="<?= url($sb . '/rebuild') ?>"><?= csrf_field() ?><button class="btn btn-ghost text-xs">↻ Susun ulang dari data terbaru</button></form>
                     <?php endif; ?>
@@ -222,7 +202,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                     <div class="flex items-center justify-between mb-1"><span class="text-sm text-slate-300">Prompt video</span><button type="button" class="btn btn-secondary text-xs" data-copy="#p-vid">Salin</button></div>
                     <div id="p-vid" class="script-text text-xs"><?= e($s['video_prompt'] ?: '—') ?></div>
                 </div>
-                <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer" class="btn btn-ghost text-xs">Buka Google Flow ↗</a>
+                <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer" class="btn btn-ghost text-xs">Buka Google Flow ↗</a> <a href="https://dreamina.capcut.com" target="_blank" rel="noopener noreferrer" class="btn btn-ghost text-xs">Buka Dreamina ↗</a>
             </section>
 
             <?php if ($editable): ?>

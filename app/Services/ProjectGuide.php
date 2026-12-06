@@ -41,10 +41,6 @@ final class ProjectGuide
             ['Adegan dibuat dari naskah', $n > 0, $n ? "$n adegan" : 'Pecah naskah jadi adegan', $base . '/storyboard', 'Buka Storyboard'],
             ['Gambar semua adegan', $n > 0 && $withImg === $n, "$withImg/$n bergambar", $base . '/storyboard', 'Buat gambar adegan'],
             ['Adegan disetujui & dikunci', $n > 0 && $approved === $n, "$approved/$n disetujui", $base . '/storyboard', 'Periksa & setujui'],
-            ['Video semua adegan', $n > 0 && $withVideo === $n, "$withVideo/$n ada video", $base . '/flow', 'Buat video (Flow/AIport)'],
-            ['Suara dialog', !$lines || $voiced === count($lines), $lines ? "$voiced/" . count($lines) . ' baris bersuara' : 'Tidak ada dialog', $base . '/voice', 'Buka Voice Studio'],
-            ['Film dirender', (bool) $lastRender, $lastRender ? 'Render #' . (int) $lastRender['id'] . ' · ' . number_format((float) $lastRender['duration_sec'], 0) . ' dtk' : 'Gabungkan jadi MP4', $base . '/editor', 'Buka Film Editor'],
-            ['Diekspor', $exported, $exported ? 'Sudah ada file ekspor' : 'Ekspor untuk TikTok/WA/YouTube', $base . '/export', 'Buka Export Studio'],
         ];
         $out = [];
         $next = null;
