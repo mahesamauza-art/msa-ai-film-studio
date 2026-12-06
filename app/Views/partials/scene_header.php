@@ -28,7 +28,7 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
             <?php else: ?>
                 <a href="<?= url($base . '/script?tab=script') ?>" class="btn btn-secondary text-sm">Setujui naskah dulu →</a>
             <?php endif; ?>
-            <a href="<?= url($base . '/scenes/import') ?>" class="btn btn-secondary text-sm">📥 Impor susunan</a>
+            <a href="<?= url($base . '/scenes/import') ?>" class="btn btn-secondary text-sm">🤖 Asisten Film / Impor</a>
         <?php endif; ?>
     </div>
 

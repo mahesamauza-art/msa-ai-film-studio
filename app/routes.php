@@ -96,6 +96,7 @@ $r->post('/projects/{uuid}/scenes/reopen', [SceneController::class, 'reopenAll']
 $r->post('/projects/{uuid}/scenes/insert', [SceneController::class, 'insert']);
 $r->get('/projects/{uuid}/scenes/import', [SceneController::class, 'importForm']);
 $r->post('/projects/{uuid}/scenes/import', [SceneController::class, 'import']);
+$r->post('/projects/{uuid}/scenes/assistant', [SceneController::class, 'assistant']);
 $r->get('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'show']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}', [SceneController::class, 'save']);
 $r->post('/projects/{uuid}/scenes/{id:\d+}/rebuild', [SceneController::class, 'rebuild']);
