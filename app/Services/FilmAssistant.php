@@ -49,8 +49,9 @@ DIALOG (kolom "dialogue"):
 
 LAIN-LAIN:
 - "assets" hanya boleh berisi nama dari DAFTAR ASET (tulis persis). Masukkan semua aset yang terlihat.
-- "comment_user"/"comment_text" = komentar penonton palsu yang lucu (opsional, singkat, boleh emoji),
-  "comment_until" = detik komentar hilang (mis. 4).
+- "comment_user"/"comment_text" = komentar penonton ASLI yang diberikan Owner (nama disingkat sopan, mis. "Bu Ainun").
+  JANGAN mengarang komentar atau nama netizen; bila Owner tidak memberi komentar, kosongkan.
+  "comment_until" = detik komentar hilang (mis. 5).
 - Bahasa arahan: Bahasa Indonesia. Dialog: bahasa/logat proyek.
 - Keluarkan HANYA JSON sesuai skema, tanpa kata pengantar.
 TXT;
