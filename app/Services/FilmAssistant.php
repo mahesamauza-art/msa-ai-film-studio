@@ -13,12 +13,6 @@ use App\Models\Scene;
  */
 final class FilmAssistant
 {
-    public const MODES = [
-        'fix' => 'Perbaiki adegan tertentu',
-        'add' => 'Tambah adegan baru di akhir',
-        'all' => 'Susun ulang semua adegan dari ide',
-    ];
-
     /** Perkiraan biaya teks Gemini per permintaan (Rp), dibulatkan ke atas. */
     public static function estimateIdr(): int
     {
@@ -97,33 +91,31 @@ TXT;
     }
 
     /**
-     * @param int[] $numbers nomor adegan (mode fix)
-     * @return array{json:string, notes:string, model:string}
+     * Satu kotak teks: asisten menentukan sendiri adegan mana yang diubah / ditambah.
+     * @return array{json:string, notes:string, model:string, items:array}
      * @throws GeminiException
      */
-    public static function draft(array $p, string $mode, string $request, array $numbers): array
+    public static function draft(array $p, string $request): array
     {
         $pid = (int) $p['id'];
         $assets = Asset::forProject($pid);
         $scenes = Scene::forProject($pid);
         $count = count($scenes);
-
-        $task = match ($mode) {
-            'fix' => 'PERBAIKI adegan nomor ' . implode(', ', $numbers) . ' sesuai permintaan Owner. Kembalikan HANYA adegan itu, '
-                . 'dengan "scene" = nomornya. Ubah hanya yang perlu; bagian lain (termasuk dialog yang tidak dikeluhkan) tetap sama persis.',
-            'add' => 'TAMBAHKAN adegan baru di akhir film sesuai permintaan Owner. Setiap item diberi "new": true (tanpa "scene"). '
-                . 'Jaga kesinambungan dengan adegan terakhir.',
-            default => $count
-                ? "SUSUN ULANG film dari ide Owner. Film saat ini punya $count adegan: isi adegan 1..$count dengan \"scene\" = nomornya; "
-                    . 'bila perlu lebih banyak, adegan tambahan diberi "new": true. Bila lebih sedikit, tetap isi semua nomor (adegan sisa jadi penutup/variasi).'
-                : 'BUAT film baru dari ide Owner. Setiap item diberi "new": true.',
-        };
+        $task = $count
+            ? "Film ini sudah punya $count adegan (nomor 1..$count). Tentukan sendiri dari permintaan Owner:\n"
+                . "- Bila Owner mengeluhkan / ingin mengubah adegan tertentu: kembalikan HANYA adegan itu dengan \"scene\" = nomornya. "
+                . "Ubah hanya yang perlu; bagian lain (termasuk dialog yang tidak dikeluhkan) tetap sama persis.\n"
+                . "- Bila Owner ingin menambah adegan: item baru diberi \"new\": true (tanpa \"scene\"), menyambung cerita.\n"
+                . "- Bila Owner minta film/cerita baru atau susun ulang semua: isi adegan 1..$count dengan \"scene\" = nomornya, "
+                . "kelebihannya diberi \"new\": true.\n"
+                . "Bila Owner menyebut adegan dengan isi/judulnya (bukan nomor), cocokkan dengan DATA ADEGAN SAAT INI."
+            : 'Film ini belum punya adegan. BUAT film dari ide Owner; setiap item diberi "new": true.';
         $dur = (int) ($p['target_duration_sec'] ?? 60);
         $prompt = "DATA PROYEK:\nJudul: {$p['title']}\nRasio: {$p['aspect_ratio']}\nTarget durasi: $dur detik\n"
             . 'Bahasa dialog: ' . (($p['language'] ?? '') === 'plm' ? 'Palembang / Melayu Musi (boleh campur Indonesia sehari-hari)' : ($p['language'] ?? 'id')) . "\n"
             . (!empty($p['visual_style']) ? 'Gaya visual: ' . $p['visual_style'] . "\n" : '')
             . "\nDAFTAR ASET (nama persis):\n" . self::assetList($assets) . "\n\n"
-            . "DATA ADEGAN SAAT INI:\n" . self::sceneList($scenes, $mode === 'fix' ? $numbers : []) . "\n\n"
+            . "DATA ADEGAN SAAT INI:\n" . self::sceneList($scenes) . "\n\n"
             . "TUGAS:\n$task\n\nPERMINTAAN OWNER:\n" . $request . "\n\n"
             . 'Isi "notes" dengan 1–3 kalimat Bahasa Indonesia sederhana: apa yang Anda ubah/buat dan aset apa yang sebaiknya ditambah Owner bila belum ada.';
 
@@ -151,14 +143,12 @@ TXT;
             if (!is_array($it)) {
                 continue;
             }
-            if ($mode !== 'fix' && ($mode === 'add' || !$count || (int) ($it['scene'] ?? 0) > $count)) {
+            $n = (int) ($it['scene'] ?? 0);
+            if (!empty($it['new']) || $n < 1 || $n > $count) {
                 unset($it['scene']);
                 $it['new'] = true;
-            } elseif (empty($it['new'])) {
+            } else {
                 unset($it['new']);
-            }
-            if ($mode === 'fix' && !in_array((int) ($it['scene'] ?? 0), $numbers, true)) {
-                continue;
             }
             $items[] = array_filter($it, fn($v) => $v !== '' && $v !== null && $v !== []);
         }
@@ -169,6 +159,7 @@ TXT;
             'json' => json_encode(['scenes' => $items], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
             'notes' => trim((string) ($r['data']['notes'] ?? '')),
             'model' => $r['model'],
+            'items' => $items,
         ];
     }
 }

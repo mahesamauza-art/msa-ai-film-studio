@@ -303,7 +303,7 @@ final class SceneController
         $this->renderImport($this->writable($uuid));
     }
 
-    private function renderImport(array $p, string $prefill = '', string $notes = '', array $ask = []): void
+    private function renderImport(array $p, string $prefill = '', string $notes = '', string $request = '', array $items = []): void
     {
         $names = [];
         foreach (Asset::forProject((int) $p['id']) as $list) {
@@ -312,9 +312,9 @@ final class SceneController
             }
         }
         View::render('scenes/import', [
-            'title' => 'Asisten Film & Impor adegan — ' . $p['title'], 'p' => $p, 'names' => $names,
-            'scenes' => Scene::forProject((int) $p['id']), 'prefill' => $prefill ?? '', 'notes' => $notes ?? '',
-            'ask' => $ask ?? [], 'geminiReady' => Gemini::configured(), 'estimate' => FilmAssistant::estimateIdr(),
+            'title' => 'Asisten Film — ' . $p['title'], 'p' => $p, 'names' => $names,
+            'prefill' => $prefill, 'notes' => $notes, 'request' => $request, 'items' => $items,
+            'geminiReady' => Gemini::configured(), 'estimate' => FilmAssistant::estimateIdr(),
         ]);
     }
 
@@ -323,35 +323,22 @@ final class SceneController
     {
         @set_time_limit(300);
         $p = $this->writable($uuid);
-        $mode = array_key_exists($_POST['mode'] ?? '', FilmAssistant::MODES) ? $_POST['mode'] : 'fix';
         $request = trim((string) ($_POST['request'] ?? ''));
-        preg_match_all('/\d+/', (string) ($_POST['numbers'] ?? ''), $m);
-        $max = count(Scene::forProject((int) $p['id']));
-        $numbers = array_values(array_unique(array_filter(array_map('intval', $m[0]), fn($n) => $n >= 1 && $n <= $max)));
-        $ask = ['mode' => $mode, 'request' => $request, 'numbers' => implode(', ', $numbers)];
-        $error = match (true) {
-            empty($_POST['agree']) => 'Centang persetujuan biaya Gemini dulu.',
-            mb_strlen($request) < 5 => 'Tulis ide atau keluhan Anda dulu.',
-            $mode === 'fix' && !$numbers => 'Isi nomor adegan yang mau diperbaiki (mis. 14, 15).',
-            default => '',
-        };
         $prefill = '';
         $notes = '';
-        if ($error === '') {
+        $items = [];
+        if (mb_strlen($request) < 5) {
+            Flash::set('error', 'Tulis dulu ide atau keluhan Anda.');
+        } else {
             try {
-                $r = FilmAssistant::draft($p, $mode, $request, $numbers);
-                $prefill = $r['json'];
-                $notes = $r['notes'];
-                Audit::log('film_assistant', 'project', (int) $p['id'], ['mode' => $mode, 'numbers' => $numbers, 'model' => $r['model']]);
-                Flash::set('success', 'Asisten selesai. Periksa hasilnya di kotak Impor di bawah, edit bila perlu, lalu tekan "Terapkan susunan".');
+                $r = FilmAssistant::draft($p, $request);
+                [$prefill, $notes, $items] = [$r['json'], $r['notes'], $r['items']];
+                Audit::log('film_assistant', 'project', (int) $p['id'], ['model' => $r['model'], 'items' => count($items)]);
             } catch (GeminiException $e) {
-                $error = $e->getMessage();
+                Flash::set('error', $e->getMessage());
             }
         }
-        if ($error !== '') {
-            Flash::set('error', $error);
-        }
-        $this->renderImport($p, $prefill, $notes, $ask);
+        $this->renderImport($p, $prefill, $notes, $request, $items);
     }
 
     public function import(string $uuid): void
