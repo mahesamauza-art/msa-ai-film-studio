@@ -140,6 +140,29 @@ final class ProjectGuide
         if ($missingLoc) {
             $issues[] = ['mid', 'Adegan ' . implode(', ', $missingLoc) . ' belum punya lokasi — latar bisa berubah-ubah.', $base . '/storyboard', 'Perbarui dari naskah'];
         }
+        // 6. Sambungan antar adegan: pindah lokasi atau waktu tanpa penanda peralihan
+        $locName = [];
+        foreach ($assets['location'] ?? [] as $a) {
+            $locName[(int) $a['id']] = $a['name'];
+        }
+        $prev = null;
+        foreach ($scenes as $s) {
+            if ($prev) {
+                $n = (int) $s['scene_number'];
+                $label = ($n - 1) . ' → ' . $n;
+                $pl = (int) ($prev['location_asset_id'] ?? 0);
+                $cl = (int) ($s['location_asset_id'] ?? 0);
+                if ($pl && $cl && $pl !== $cl) {
+                    $issues[] = ['low', 'Adegan ' . $label . ' pindah lokasi (' . ($locName[$pl] ?? '?') . ' ke ' . ($locName[$cl] ?? '?') . ') — beri transisi atau kalimat peralihan agar tidak terasa lompat.', $base . '/storyboard', 'Lihat adegan'];
+                }
+                $pt = self::timeOf((string) ($prev['heading'] ?? ''));
+                $ct = self::timeOf((string) ($s['heading'] ?? ''));
+                if ($pt && $ct && $pt !== $ct) {
+                    $issues[] = ['mid', 'Adegan ' . $label . ' waktunya berubah dari ' . $pt . ' ke ' . $ct . ' — tambahkan penanda waktu (mis. "KEESOKAN HARI") atau transisi.', $base . '/storyboard', 'Lihat adegan'];
+                }
+            }
+            $prev = $s;
+        }
         usort($issues, fn($a, $b) => ['high' => 0, 'mid' => 1, 'low' => 2][$a[0]] <=> ['high' => 0, 'mid' => 1, 'low' => 2][$b[0]]);
         return $issues;
     }
@@ -153,5 +176,23 @@ final class ProjectGuide
             $out[$r['type']][] = $r;
         }
         return $out;
+    }
+
+    /** Waktu hari dari judul adegan (SUBUH, PAGI, SIANG, SORE/SENJA/MAGRIB, MALAM) atau dari "JAM HH.MM"; null bila tidak ada. */
+    public static function timeOf(string $heading): ?string
+    {
+        $h = mb_strtoupper($heading);
+        if (preg_match('/JAM\s*(\d{1,2})[.:](\d{2})/u', $h, $m)) {
+            $hr = (int) $m[1];
+            return match (true) {
+                $hr < 4 => 'MALAM', $hr < 11 => 'PAGI', $hr < 15 => 'SIANG', $hr < 18 => 'SORE', $hr < 19 => 'SENJA', default => 'MALAM',
+            };
+        }
+        foreach (['DINI HARI' => 'MALAM', 'SUBUH' => 'SUBUH', 'PAGI' => 'PAGI', 'SIANG' => 'SIANG', 'SORE' => 'SORE', 'SENJA' => 'SENJA', 'MAGRIB' => 'SENJA', 'MAGHRIB' => 'SENJA', 'MALAM' => 'MALAM'] as $k => $v) {
+            if (str_contains($h, $k)) {
+                return $v;
+            }
+        }
+        return null;
     }
 }

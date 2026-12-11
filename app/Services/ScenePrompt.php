@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Catalog;
+use App\Core\Database;
 use App\Models\Asset;
 
 /**
@@ -45,6 +46,32 @@ final class ScenePrompt
             default => '',
         };
         return $sky === '' ? '' : 'Waktu & langit (juga yang terlihat di jendela/pintu): ' . $sky . '.';
+    }
+
+    /** Kalimat sambungan: adegan ini melanjutkan adegan sebelumnya (lokasi & waktu hari dari data, tanpa AI). */
+    public static function continuityLine(array $p, array $s): string
+    {
+        $num = (int) ($s['scene_number'] ?? 0);
+        if (empty($p['id']) || $num <= 1) {
+            return '';
+        }
+        $prev = Database::one('SELECT * FROM scenes WHERE project_id = ? AND scene_number < ? ORDER BY scene_number DESC LIMIT 1', [(int) $p['id'], $num]);
+        if (!$prev) {
+            return '';
+        }
+        $out = 'Sambungan: adegan ini melanjutkan adegan ' . (int) $prev['scene_number'] . ' tanpa putus.';
+        $pl = (int) ($prev['location_asset_id'] ?? 0);
+        if ($pl && $pl === (int) ($s['location_asset_id'] ?? 0)) {
+            $out .= ' Lokasi sama dengan adegan sebelumnya.';
+        }
+        $pt = ProjectGuide::timeOf((string) ($prev['heading'] ?? ''));
+        $ct = ProjectGuide::timeOf((string) ($s['heading'] ?? ''));
+        if ($pt && $ct && $pt === $ct) {
+            $out .= ' Waktu hari tetap ' . $ct . ', cahaya dan warna langit sama dengan adegan sebelumnya.';
+        } elseif ($pt && $ct) {
+            $out .= ' Waktu hari berubah dari ' . $pt . ' ke ' . $ct . '.';
+        }
+        return $out;
     }
 
     /** Prompt ini buatan otomatis (boleh disusun ulang), bukan tulisan tangan Owner? */
@@ -217,6 +244,10 @@ final class ScenePrompt
         if ($sky !== '') {
             $lines[] = $sky;
         }
+        $cont = self::continuityLine($p, $s);
+        if ($cont !== '') {
+            $lines[] = $cont;
+        }
         $rules = self::propRules($assets['prop'] ?? []);
         if ($rules !== '') {
             $lines[] = $rules;
@@ -260,6 +291,10 @@ final class ScenePrompt
         $sky = self::skyLine((string) ($s['heading'] ?? ''));
         if ($sky !== '') {
             $lines[] = $sky;
+        }
+        $cont = self::continuityLine($p, $s);
+        if ($cont !== '') {
+            $lines[] = $cont;
         }
         $rules = self::propRules($assets['prop'] ?? []);
         if ($rules !== '') {
