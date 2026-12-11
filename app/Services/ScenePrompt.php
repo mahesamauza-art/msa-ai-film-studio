@@ -284,6 +284,12 @@ final class ScenePrompt
         if ($cast !== '') {
             $lines[] = $cast;
         }
+        // Aset TETAP (lokasi & properti) ditaruh di awal, agar tidak terpotong saat prompt melebihi batas panjang (fit() memotong bagian belakang)
+        $block = self::assetBlock($assets);
+        if ($block !== '') {
+            $lines[] = '';
+            $lines[] = $block;
+        }
         $body = MotionCheck::promptBlock($s, $assets, 'video');
         if ($body !== '') {
             $lines[] = $body;
@@ -327,11 +333,6 @@ final class ScenePrompt
         }
         if ($s['sound']) {
             $lines[] = 'Suara latar: ' . $s['sound'];
-        }
-        $block = self::assetBlock($assets);
-        if ($block !== '') {
-            $lines[] = '';
-            $lines[] = $block;
         }
         $lines[] = '';
         $lines[] = trim(self::lockedNote($assets) . ' Tanpa subtitle dan tanpa teks di layar.');
