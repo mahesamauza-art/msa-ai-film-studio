@@ -83,7 +83,7 @@ $pname = $provider === 'gemini' ? 'Gemini (Veo)' : 'AIport';
             <button class="btn btn-secondary text-sm">Simpan</button>
         </form>
 
-        <?php if ($items && !$regen && $kind === 'image'): ?>
+        <?php if (!$regen && $kind === 'image'): ?>
             <a class="text-xs text-accent-400" href="<?= url($base . '/ai/confirm?' . http_build_query(['kind' => $kind, 'provider' => $provider, 'scene' => $sceneParam, 'regen' => '1'])) ?>">Sertakan adegan yang sudah punya gambar (buat ulang)</a>
         <?php endif; ?>
 

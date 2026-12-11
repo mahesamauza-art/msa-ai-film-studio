@@ -56,6 +56,7 @@ $high = array_filter($g['issues'], fn($i) => $i[0] === 'high');
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="<?= url($base . '/ai/confirm?kind=image&scene=all') ?>" class="btn btn-primary text-xs">🖼️ Gambar semua adegan</a>
+                    <a href="<?= url($base . '/ai/confirm?kind=image&scene=all&regen=1') ?>" class="btn btn-secondary text-xs">🔁 Buat ulang semua gambar</a>
                 </div>
 
                 <?php
