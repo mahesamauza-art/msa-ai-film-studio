@@ -598,6 +598,20 @@ final class AiProduction
         }
     }
 
+    /**
+     * Pasang ulang hasil job yang sudah jadi di AIport tetapi gagal dipasang (mis. unduhan putus).
+     * TANPA biaya baru: memakai result_url yang sudah dibayar; tidak memanggil AIport untuk membuat ulang.
+     */
+    public static function reimport(array $job): array
+    {
+        if ($job['status'] !== 'done' || empty($job['result_url'])) {
+            throw new \RuntimeException('Hasil job ini tidak perlu dipasang ulang.');
+        }
+        $upd = self::import($job);
+        Database::update('ai_jobs', $upd + ['error' => null], 'id = ?', [$job['id']]);
+        return Database::one('SELECT * FROM ai_jobs WHERE id = ?', [$job['id']]);
+    }
+
     private static function import(array $job): array
     {
         if (!empty($job['asset_id'])) {

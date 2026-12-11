@@ -148,6 +148,7 @@ $r->get('/projects/{uuid}/ai/confirm', [AiController::class, 'confirm']);
 $r->post('/projects/{uuid}/ai/run', [AiController::class, 'run']);
 $r->post('/projects/{uuid}/ai/gemini-batch', [AiController::class, 'geminiBatch']);
 $r->get('/projects/{uuid}/ai/jobs/{id:\d+}', [AiController::class, 'job']);
+$r->post('/projects/{uuid}/ai/jobs/{id:\d+}/reimport', [AiController::class, 'reimport']);
 $r->get('/media/scene-video/{id:\d+}', [AiController::class, 'video']);
 
 // Modul fase berikutnya

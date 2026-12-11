@@ -145,6 +145,13 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                         <span class="text-[11px] text-slate-500 text-right">±Rp <?= number_format((int) $j['estimated_idr'], 0, ',', '.') ?><br>dikirim <?= e(time_ago($j['created_at'])) ?></span>
                     </div>
                 <?php endforeach; ?>
+                <?php foreach ($aiJobs as $j): if ($j['status'] === 'done' && $j['result_url']): ?>
+                    <form method="post" action="<?= url($base . '/ai/jobs/' . $j['id'] . '/reimport') ?>" class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-sm space-y-2">
+                        <?= csrf_field() ?>
+                        <div class="text-amber-200">Hasil <?= $j['kind'] === 'video' ? 'video' : 'gambar' ?> sudah dibuat AIport, tetapi belum terpasang di adegan<?= $j['error'] ? ' (' . e((string) $j['error']) . ')' : '' ?>.</div>
+                        <button class="btn btn-primary text-sm">📥 Pasang ulang hasil (tanpa biaya baru)</button>
+                    </form>
+                <?php endif; endforeach; ?>
                 <?php if (false && $s['video_path']): ?>
                     <div class="space-y-1">
                         <div class="text-xs text-slate-500">Video adegan</div>

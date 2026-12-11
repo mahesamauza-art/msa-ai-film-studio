@@ -217,6 +217,28 @@ final class AiController
     }
 
     /** Status job (JSON) untuk polling halaman adegan. */
+    /** Pasang ulang hasil yang sudah dibayar tetapi belum terpasang. Tidak ada biaya baru. */
+    public function reimport(string $uuid, string $id): void
+    {
+        $p = $this->project($uuid);
+        $job = Database::one('SELECT * FROM ai_jobs WHERE id = ? AND project_id = ?', [(int) $id, $p['id']]);
+        if (!$job) {
+            Flash::set('error', 'Job tidak ditemukan.');
+            Http::redirect('/projects/' . $uuid);
+            return;
+        }
+        try {
+            AiProduction::reimport($job);
+            Audit::log('ai_reimport', 'project', (int) $p['id'], ['job' => (int) $job['id']]);
+            Flash::set('success', 'Hasil berhasil dipasang ulang. Tidak ada biaya baru.');
+        } catch (\Throwable $e) {
+            Database::update('ai_jobs', ['error' => mb_substr('Gagal pasang ulang: ' . $e->getMessage(), 0, 480)], 'id = ?', [(int) $job['id']]);
+            Flash::set('error', 'Belum berhasil dipasang: ' . $e->getMessage());
+        }
+        $sceneId = (int) ($job['scene_id'] ?? 0);
+        Http::redirect($sceneId ? '/projects/' . $uuid . '/scenes/' . $sceneId . '#ai' : '/projects/' . $uuid);
+    }
+
     public function job(string $uuid, string $id): void
     {
         $p = $this->project($uuid);
