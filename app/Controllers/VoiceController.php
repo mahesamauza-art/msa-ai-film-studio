@@ -159,6 +159,68 @@ final class VoiceController
         Http::redirect("/projects/$uuid/voice#l{$s['id']}_$i");
     }
 
+    /** Lokasi paket audio siap pakai (suara + SFX dari ElevenLabs) untuk proyek ini, bila ada. */
+    public static function importPackDir(string $uuid): ?string
+    {
+        $dir = APP_ROOT . '/resources/imports/' . basename($uuid);
+        return is_file($dir . '/manifest.json') ? $dir : null;
+    }
+
+    /**
+     * Pasang paket audio siap pakai: suara dialog per adegan + SFX per adegan,
+     * dan matikan suara asli video (suara Mikwo dari ElevenLabs yang dipakai).
+     * Tanpa biaya: file sudah dibuat sebelumnya.
+     */
+    public function importPack(string $uuid): void
+    {
+        $p = $this->project($uuid);
+        $dir = self::importPackDir($uuid);
+        $man = $dir ? json_decode((string) file_get_contents($dir . '/manifest.json'), true) : null;
+        if (!is_array($man) || empty($man['scenes'])) {
+            Flash::set('error', 'Paket audio untuk film ini tidak ditemukan.');
+            Http::redirect("/projects/$uuid/voice");
+        }
+        $ok = [];
+        $err = [];
+        foreach ($man['scenes'] as $num => $item) {
+            $row = Database::one('SELECT * FROM scenes WHERE project_id = ? AND scene_number = ?', [$p['id'], (int) $num]);
+            if (!$row) {
+                $err[] = "Adegan $num tidak ada";
+                continue;
+            }
+            $s = Scene::hydrate($row);
+            if (!empty($item['voice']) && is_file($dir . '/' . basename($item['voice']))) {
+                if (!isset($s['dlg'][0])) {
+                    $err[] = "Adegan $num belum punya dialog";
+                } else {
+                    $vdir = AudioLibrary::voiceDir($uuid, (int) $s['id']);
+                    if (!is_dir($vdir)) {
+                        mkdir($vdir, 0775, true);
+                    }
+                    $dst = $vdir . '/' . date('Ymd_His') . '_paket_l1_' . bin2hex(random_bytes(3)) . '.mp3';
+                    copy($dir . '/' . basename($item['voice']), $dst);
+                    AudioLibrary::saveLine($p, $s, 0, 'upload', $dst, null, 0);
+                }
+            }
+            if (!empty($item['sfx']) && is_file($dir . '/' . basename($item['sfx']))) {
+                $sdir = Storage::projectDir($uuid) . '/audio/sfx';
+                if (!is_dir($sdir)) {
+                    mkdir($sdir, 0775, true);
+                }
+                $dst = $sdir . '/' . date('Ymd_His') . '_paket_s' . (int) $num . '_' . bin2hex(random_bytes(3)) . '.mp3';
+                copy($dir . '/' . basename($item['sfx']), $dst);
+                AudioLibrary::addTrack($p, (int) $s['id'], 'sfx', $dst, (string) ($item['sfx_label'] ?? 'Paket SFX'), (int) ($item['sfx_volume'] ?? 60));
+            }
+            if (isset($item['video_volume'])) {
+                Database::update('scenes', ['video_volume' => max(0, min(100, (int) $item['video_volume']))], 'id = ?', [$s['id']]);
+            }
+            $ok[] = (int) $num;
+        }
+        Audit::log('voice_import_pack', 'project', (int) $p['id'], ['scenes' => $ok]);
+        Flash::set($err ? 'error' : 'success', 'Paket suara & SFX dipasang ke adegan ' . implode(', ', $ok) . '.' . ($err ? ' Catatan: ' . implode('; ', $err) . '.' : ''));
+        Http::redirect("/projects/$uuid/voice");
+    }
+
     public function media(string $id): void
     {
         $r = Database::one('SELECT v.path, p.uuid FROM voice_lines v JOIN projects p ON p.id = v.project_id WHERE v.id = ?', [(int) $id]);

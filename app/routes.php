@@ -122,6 +122,7 @@ $r->get('/projects/{uuid}/voice', [VoiceController::class, 'show']);
 $r->post('/projects/{uuid}/voice/refresh', [VoiceController::class, 'refreshVoices']);
 $r->post('/projects/{uuid}/voice/assign', [VoiceController::class, 'assign']);
 $r->post('/projects/{uuid}/voice/generate-all', [VoiceController::class, 'generateAll']);
+$r->post('/projects/{uuid}/voice/import-pack', [VoiceController::class, 'importPack']);
 $r->post('/projects/{uuid}/voice/{scene:\d+}/{index:\d+}/generate', [VoiceController::class, 'generate']);
 $r->post('/projects/{uuid}/voice/{scene:\d+}/{index:\d+}/upload', [VoiceController::class, 'upload']);
 $r->get('/media/voice/{id:\d+}', [VoiceController::class, 'media']);

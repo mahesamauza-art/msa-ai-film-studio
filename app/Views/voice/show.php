@@ -9,6 +9,17 @@ $done = count(array_filter($lines, fn($l) => $l['fresh']));
         <a href="<?= url($base . '/editor') ?>" class="text-slate-400 hover:text-white">Film Editor</a>
     </div>
 
+    <?php if (\App\Controllers\VoiceController::importPackDir($p['uuid'])): ?>
+    <section class="card p-5 sm:p-6 space-y-3 border border-emerald-500/30">
+        <h2 class="text-lg font-semibold text-white">📦 Paket suara & SFX siap pakai</h2>
+        <p class="text-sm text-slate-400">Suara Mikwo yang sudah disesuaikan (logat, nada) dan efek suara tiap adegan sudah disiapkan. Satu ketuk untuk memasang semuanya. Suara asli video dimatikan supaya yang terdengar suara Mikwo ini. Tanpa biaya.</p>
+        <form method="post" action="<?= url($base . '/voice/import-pack') ?>" onsubmit="return confirm('Pasang paket suara & SFX ke semua adegan?')">
+            <?= csrf_field() ?>
+            <button class="btn btn-primary">📥 Pasang paket suara & SFX</button>
+        </form>
+    </section>
+    <?php endif; ?>
+
     <section class="card p-5 sm:p-6 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
             <div>

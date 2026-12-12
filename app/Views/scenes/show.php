@@ -152,7 +152,7 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                         <button class="btn btn-primary text-sm">📥 Pasang ulang hasil (tanpa biaya baru)</button>
                     </form>
                 <?php endif; endforeach; ?>
-                <?php if (false && $s['video_path']): ?>
+                <?php if ($s['video_path']): ?>
                     <div class="space-y-1">
                         <div class="text-xs text-slate-500">Video adegan</div>
                         <video controls playsinline preload="metadata" class="w-full max-w-xs rounded-xl bg-black" src="<?= url('/media/scene-video/' . $s['id']) ?>"></video>
@@ -163,14 +163,14 @@ $statusForm = function (string $action, string $label, string $cls, string $conf
                     <?php if ($editable): ?>
                         <a class="btn btn-secondary text-sm" href="<?= url($base . '/ai/confirm?kind=image&scene=' . $s['id'] . ($s['image_id'] ? '&regen=1' : '')) ?>">🖼️ <?= $s['image_id'] ? 'Buat ulang gambar' : 'Buat gambar' ?> (AIport)</a>
                     <?php endif; ?>
-                    <?php if (false): ?>
+                    <?php if ($s['image_id']): ?>
                         <a class="btn btn-primary text-sm" href="<?= url($base . '/ai/confirm?kind=video&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (AIport)</a>
                         <a class="btn btn-secondary text-sm" href="<?= url($base . '/ai/confirm?kind=video&provider=gemini&scene=' . $s['id'] . ($s['video_path'] ? '&regen=1' : '')) ?>">🎬 <?= $s['video_path'] ? 'Buat ulang video' : 'Buat video' ?> (Gemini Veo)</a>
                     <?php endif; ?>
                 </div>
                 <p class="text-[11px] text-slate-500">
                     <?= $editable ? 'Gambar dibuat dari "Prompt gambar" + foto utama aset sebagai referensi. ' : '' ?>
-                    Selalu ada perkiraan biaya & persetujuan dulu. Video dibuat di luar aplikasi (Flow / Dreamina) dengan "Prompt video" di bawah.
+                    Selalu ada perkiraan biaya & persetujuan dulu. Video dibuat dari gambar adegan; suara Mikwo & SFX dipasang di Voice Studio, lalu disatukan di Film Editor.
                 </p>
                 <?php endif; ?>
             </section>

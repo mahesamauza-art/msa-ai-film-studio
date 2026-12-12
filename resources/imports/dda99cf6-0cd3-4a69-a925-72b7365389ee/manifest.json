@@ -1,0 +1,55 @@
+{
+ "film": "Mikwo Mencari Udang di Malam Hari",
+ "note": "Suara Mikwo (ElevenLabs, logat Musi, take A) + SFX campuran per adegan. Tanpa backsound.",
+ "scenes": {
+  "1": {
+   "voice": "voice_1.mp3",
+   "sfx": "sfx_1.mp3",
+   "sfx_label": "Suasana sungai malam",
+   "sfx_volume": 60,
+   "video_volume": 0
+  },
+  "2": {
+   "voice": "voice_2.mp3",
+   "sfx": "sfx_2.mp3",
+   "sfx_label": "Sungai malam + dayung",
+   "sfx_volume": 60,
+   "video_volume": 0
+  },
+  "3": {
+   "voice": "voice_3.mp3",
+   "sfx": "sfx_3.mp3",
+   "sfx_label": "Sungai malam + dayung pelan",
+   "sfx_volume": 60,
+   "video_volume": 0
+  },
+  "4": {
+   "voice": "voice_4.mp3",
+   "sfx": "sfx_4.mp3",
+   "sfx_label": "Suasana sungai malam",
+   "sfx_volume": 60,
+   "video_volume": 0
+  },
+  "5": {
+   "voice": "voice_5.mp3",
+   "sfx": "sfx_5.mp3",
+   "sfx_label": "Petir + hujan mulai",
+   "sfx_volume": 60,
+   "video_volume": 0
+  },
+  "6": {
+   "voice": "voice_6.mp3",
+   "sfx": "sfx_6.mp3",
+   "sfx_label": "Hujan deras + jatuh & ember",
+   "sfx_volume": 60,
+   "video_volume": 0
+  },
+  "7": {
+   "voice": "voice_7.mp3",
+   "sfx": "sfx_7.mp3",
+   "sfx_label": "Hujan deras",
+   "sfx_volume": 60,
+   "video_volume": 0
+  }
+ }
+}
