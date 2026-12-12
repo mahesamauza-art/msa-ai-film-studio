@@ -28,12 +28,15 @@ final class MotionCheck
         'piring' => ['piring', 'kiri'], 'mangkuk' => ['mangkuk', 'kiri'], 'gelas' => ['gelas', 'kiri'],
         'cangkir' => ['cangkir', 'kiri'], 'buku' => ['buku', 'kiri'], 'keranjang' => ['keranjang', 'kiri'],
         'tutup panci' => ['tutup panci', 'kiri'], 'ikan' => ['ikan', 'kiri'], 'remote' => ['remote', 'kanan'],
+        // Tutup tangki/jeriken/botol hanya dibuka lalu dilepas — bukan benda yang terus digenggam
+        'tutup tangki' => ['', ''], 'tutup jeriken' => ['', ''], 'tutup botol' => ['', ''],
         'tutupnya' => ['tutup panci', 'kiri'], 'tutup' => ['tutup panci', 'kiri'],
+        'jeriken' => ['jeriken', 'kanan'], 'corong' => ['corong', 'kiri'],
         'gagang kayu engkol' => ['engkol', 'kanan'], 'engkol' => ['engkol', 'kanan'],
     ];
 
     /** Kata kerja yang berarti benda DIPEGANG (benda disebut paling jauh 4 kata sesudahnya). */
-    private const HOLD_VERBS = 'membuka|menutup|menyingkap|memegang|menggenggam|mengangkat|mengarahkan|menyorotkan|menyodorkan|mendekatkan|membawa|menunjukkan|memperlihatkan|mengacungkan|menyalakan(?:nya)? dengan|mengaduk(?:nya)?(?:\s+\S+){0,4}? dengan|merekam(?:nya)? dengan|mencicipi(?:\s+\S+){0,3}? dengan|memotong(?:\s+\S+){0,3}? dengan|satu tangan memegang|tangan lain memegang';
+    private const HOLD_VERBS = 'menuang(?:\s+\S+){0,4}? dari|membuka|menutup|menyingkap|memegang|menggenggam|mengangkat|mengarahkan|menyorotkan|menyodorkan|mendekatkan|membawa|menunjukkan|memperlihatkan|mengacungkan|menyalakan(?:nya)? dengan|mengaduk(?:nya)?(?:\s+\S+){0,4}? dengan|merekam(?:nya)? dengan|mencicipi(?:\s+\S+){0,3}? dengan|memotong(?:\s+\S+){0,3}? dengan|satu tangan memegang|tangan lain memegang';
 
     /** Gerakan yang memakai satu tangan sendiri (tanpa benda). */
     private const GESTURES = [
@@ -241,7 +244,9 @@ final class MotionCheck
         if (preg_match_all('/(?:' . self::HOLD_VERBS . ')\s+(?:\S+\s+){0,4}?(' . $nouns . ')\b/u', $low, $m, PREG_OFFSET_CAPTURE)) {
             foreach ($m[1] as [$noun, $pos]) {
                 $label = self::HELD[$noun][0];
-                $found[$pos] = $label;
+                if ($label !== '') {
+                    $found[$pos] = $label;
+                }
             }
         }
         // "satu tangan memegang piring ..., tangan lain memegang HP" sudah tertangkap di atas.
