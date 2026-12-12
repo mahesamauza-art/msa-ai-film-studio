@@ -28,9 +28,11 @@ final class ScenePrompt
     }
 
     /** Keadaan langit di jendela dari judul adegan (JAM HH.MM / kata waktu). */
-    public static function skyLine(string $heading): string
+    public static function skyLine(string $heading, string $visual = ''): string
     {
         $h = mb_strtoupper($heading);
+        $v = mb_strtolower($visual);
+        $noMoon = (bool) preg_match('/tanpa bulan|mendung|hujan|badai|kilat|petir|guntur/u', $v);
         $hour = null;
         if (preg_match('/JAM\s*(\d{1,2})[.:](\d{2})/u', $h, $m)) {
             $hour = (int) $m[1] + ((int) $m[2]) / 60;
@@ -42,7 +44,9 @@ final class ScenePrompt
             $hour === null && (str_contains($h, 'MAGRIB') || str_contains($h, 'MAGHRIB')) => 'menjelang malam (magrib): langit biru tua keunguan dengan sisa jingga tipis di cakrawala, sekitar mulai gelap, lampu di rakit BELUM menyala, hanya lampu rumah seberang yang menyala satu-dua',
             $hour === null && str_contains($h, 'SENJA') => 'senja: matahari terbenam di cakrawala, langit jingga-merah muda keunguan, cahaya hangat meredup, bayangan panjang',
             $hour !== null && $hour >= 16 && $hour < 18.5, $hour === null && str_contains($h, 'SORE') => 'sore: langit jingga keemasan',
-            $hour !== null, str_contains($h, 'MALAM'), str_contains($h, 'DINI HARI') => 'malam gelap: langit biru gelap, bulan, lampu rumah seberang menyala',
+            $hour !== null, str_contains($h, 'MALAM'), str_contains($h, 'DINI HARI') => $noMoon
+                ? 'malam gelap: langit mendung gelap TANPA bulan dan tanpa bintang, lampu rumah seberang menyala redup'
+                : 'malam gelap: langit biru gelap, bulan, lampu rumah seberang menyala',
             default => '',
         };
         return $sky === '' ? '' : 'Waktu & langit (juga yang terlihat di jendela/pintu): ' . $sky . '.';
@@ -240,7 +244,7 @@ final class ScenePrompt
         if ($body !== '') {
             $lines[] = $body;
         }
-        $sky = self::skyLine((string) ($s['heading'] ?? ''));
+        $sky = self::skyLine((string) ($s['heading'] ?? ''), (string) ($s['visual'] ?? $s['visual_description'] ?? ''));
         if ($sky !== '') {
             $lines[] = $sky;
         }
@@ -294,7 +298,7 @@ final class ScenePrompt
         if ($body !== '') {
             $lines[] = $body;
         }
-        $sky = self::skyLine((string) ($s['heading'] ?? ''));
+        $sky = self::skyLine((string) ($s['heading'] ?? ''), (string) ($s['visual'] ?? $s['visual_description'] ?? ''));
         if ($sky !== '') {
             $lines[] = $sky;
         }
