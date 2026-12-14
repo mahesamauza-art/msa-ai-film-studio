@@ -109,7 +109,7 @@ $pname = $provider === 'gemini' ? 'Gemini (Veo)' : 'AIport';
             <?php if ($blocked && $items && $configured): ?>
                 <p class="text-xs text-amber-300"><?= 'Saldo tidak cukup — isi saldo dulu.' ?></p>
             <?php endif; ?>
-            <p class="text-[11px] text-slate-500"><?= $provider === 'gemini' ? 'Tarif Veo dari ai.google.dev/pricing (perkiraan, USD × kurs di API Connections). Veo butuh billing Google aktif — tanpa billing permintaan ditolak (gratis).' : 'Tarif dari aiport.id/pricing (2 Des 2026) — perkiraan; tagihan asli bisa sedikit berbeda.' ?></p>
+            <p class="text-[11px] text-slate-500"><?= $provider === 'gemini' ? 'Tarif Veo dari ai.google.dev/pricing (perkiraan, USD × kurs di API Connections). Veo butuh billing Google aktif — tanpa billing permintaan ditolak (gratis).' : 'Tarif dari aiport.id/pricing (14 Des 2026) — perkiraan; tagihan asli bisa sedikit berbeda.' ?></p>
         </form>
     </section>
 </div>

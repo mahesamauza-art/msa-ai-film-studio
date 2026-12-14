@@ -162,7 +162,7 @@ $purposeLabel = [
             </div>
             <div class="sm:col-span-2 flex items-center gap-3">
                 <button class="btn btn-primary text-sm">Simpan pengaturan AIport</button>
-                <span class="text-[11px] text-slate-500">Tarif dari aiport.id/pricing (2 Des 2026), dipakai untuk perkiraan.</span>
+                <span class="text-[11px] text-slate-500">Tarif dari aiport.id/pricing (14 Des 2026), dipakai untuk perkiraan.</span>
             </div>
         </form>
         <?php if ($a['jobs']): ?>

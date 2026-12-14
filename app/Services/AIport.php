@@ -14,13 +14,13 @@ use App\Models\Setting;
  */
 final class AIport
 {
-    /** Model yang didukung aplikasi + endpoint & tarif (IDR, dari aiport.id/pricing per 2 Des 2026 — estimasi). */
+    /** Model yang didukung aplikasi + endpoint & tarif (IDR, dari aiport.id/pricing per 14 Des 2026 — estimasi). */
     public const IMAGE_MODELS = [
-        'nano-banana-2.1-img2img' => ['Nano Banana 2.1 (dengan referensi)', 'img2img', ['1k' => 463, '2k' => 463, '4k' => 463]],
-        'gpt-image-2-img2img' => ['GPT Image 2 (dengan referensi)', 'img2img', ['1k' => 370, '2k' => 370, '4k' => 370]],
-        'gpt-image-2.5-flare-img2img' => ['GPT Image 2.5 Flare (dengan referensi)', 'img2img', ['1k' => 555, '2k' => 925, '4k' => 1480]],
-        'nano-banana-2.1' => ['Nano Banana 2.1 (tanpa referensi)', 'generate', ['1k' => 463, '2k' => 463, '4k' => 463]],
-        'gpt-image-2' => ['GPT Image 2 (tanpa referensi)', 'generate', ['1k' => 370, '2k' => 370, '4k' => 370]],
+        'nano-banana-3-img2img' => ['Nano Banana 3 (dengan referensi)', 'img2img', ['1k' => 380, '2k' => 380, '4k' => 380]],
+        'gpt-image-2-img2img' => ['GPT Image 2 (dengan referensi)', 'img2img', ['1k' => 380, '2k' => 380, '4k' => 380]],
+        'gpt-image-2.5-flare-img2img' => ['GPT Image 2.5 Flare (dengan referensi)', 'img2img', ['1k' => 760, '2k' => 1140, '4k' => 1900]],
+        'nano-banana-3' => ['Nano Banana 3 (tanpa referensi)', 'generate', ['1k' => 380, '2k' => 380, '4k' => 380]],
+        'gpt-image-2' => ['GPT Image 2 (tanpa referensi)', 'generate', ['1k' => 380, '2k' => 380, '4k' => 380]],
     ];
 
     public const VIDEO_MODELS = [
@@ -40,8 +40,10 @@ final class AIport
 
     public static function imageModel(): string
     {
-        $m = Setting::get('aiport_image_model', 'nano-banana-2.1-img2img');
-        return isset(self::IMAGE_MODELS[$m]) ? $m : 'nano-banana-2.1-img2img';
+        $m = (string) Setting::get('aiport_image_model', 'nano-banana-3-img2img');
+        // Nano Banana 2.1 sudah dihapus AIport (HTTP 404) — otomatis pakai penggantinya, Nano Banana 3
+        $m = str_replace('nano-banana-2.1', 'nano-banana-3', $m);
+        return isset(self::IMAGE_MODELS[$m]) ? $m : 'nano-banana-3-img2img';
     }
 
     public static function imageResolution(): string
@@ -278,7 +280,8 @@ final class AIport
             sleep(5 * ($attempt + 1));
             return self::call($method, $path, $json, $multipart, $attempt + 1);
         }
-        $msg = is_array($data) ? (string) ($data['error']['message'] ?? $data['message'] ?? $data['error'] ?? '') : '';
+        $err = is_array($data) ? ($data['error']['message'] ?? $data['message'] ?? $data['error'] ?? $data['detail'] ?? '') : '';
+        $msg = is_string($err) ? $err : json_encode($err, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         Logger::error("AIport HTTP $code $path: " . mb_substr($msg, 0, 300));
         throw new AIportException(match (true) {
             $code === 401, $code === 403 => 'API key AIport ditolak. Simpan ulang: php bin/set-key.php aiport',
