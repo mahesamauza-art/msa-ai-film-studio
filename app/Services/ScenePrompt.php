@@ -319,7 +319,7 @@ final class ScenePrompt
         $dlg = json_decode((string) $s['dialogue'], true) ?: [];
         if ($dlg) {
             $lines[] = '';
-            $lines[] = 'Dialog (ucapkan PERSIS kata per kata, logat ' . (($p['language'] ?? '') === 'plm' ? 'Melayu Musi / Palembang' : 'sesuai bahasa proyek') . '):';
+            $lines[] = 'Dialog (ucapkan PERSIS kata per kata, logat ' . (($p['language'] ?? '') === 'plm' ? 'Melayu Musi Banyuasin (Bayung Lencir), akhiran kata dibaca -e seperti tertulis: ape, kite, juge, ye — bukan -o gaya Palembang' : 'sesuai bahasa proyek') . '):';
             $onScreen = array_map(fn($c) => mb_strtolower((string) $c['name']), $assets['character'] ?? []);
             $off = [];
             foreach ($dlg as $d) {
