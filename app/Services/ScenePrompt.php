@@ -268,7 +268,7 @@ final class ScenePrompt
             $lines[] = $block;
         }
         $lines[] = '';
-        $lines[] = trim(self::lockedNote($assets) . ' Jangan menambah tulisan baru, subtitle, atau watermark; tulisan yang memang ada di foto referensi (mis. baliho, kaus) dipertahankan apa adanya.');
+        $lines[] = trim(self::lockedNote($assets) . ' Jangan menambah tulisan baru, subtitle, atau watermark; tulisan yang memang ada di foto referensi (mis. baliho, kaus) dipertahankan apa adanya. Gambar penuh sampai tepi kanvas (full bleed): tanpa bingkai, tanpa border atau margin putih, tanpa panel komik.');
         return implode("\n", $lines);
     }
 
