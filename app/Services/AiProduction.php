@@ -276,8 +276,13 @@ final class AiProduction
                 . 'No people, no text, no watermark.';
         }
         $who = mb_strtoupper($asset['name']);
+        $attr = $asset['attr'] ?? (json_decode((string) ($asset['attributes'] ?? ''), true) ?: []);
+        $outfit = trim((string) ($attr['outfit'] ?? ''));
         $base = "Turn the real person in the reference photo into a cartoon character named $who. $style. "
-            . 'Keep the real face recognizable: same face shape, eyes, nose, mouth, skin tone, hairstyle and hair color, approximate age and body build, and the same clothing and colors. '
+            . 'Keep the real face recognizable: same face shape, eyes, nose, mouth, skin tone, hairstyle and hair color, approximate age and body build'
+            . ($outfit !== ''
+                ? ". CLOTHING: do NOT copy the clothes in the photo; dress the character exactly in this outfit: $outfit. "
+                : ', and the same clothing and colors. ')
             . ($desc !== '' ? "Character notes: $desc. " : '');
         return $base . ($mode === 'sheet'
             ? 'Layout as a character design sheet: first row full body front view, side view, back view; second row 6 facial expressions (happy, laughing, surprised, annoyed, confused, sad). Same character in every view. Plain cream background, no other characters, no text labels, no watermark.'
