@@ -43,7 +43,7 @@ final class MotionCheck
         'melambai' => 'melambai', 'menunjuk' => 'menunjuk', 'acungkan jempol' => 'mengacungkan jempol',
         'mengacungkan jempol' => 'mengacungkan jempol', 'menepuk' => 'menepuk', 'mengelus' => 'mengelus',
         'menutup mulut' => 'menutup mulut', 'memutar knop' => 'memutar knop', 'mengusap' => 'mengusap',
-        'menahan rangka' => 'menahan rangka mesin', 'mengibas' => 'mengibas asap', 'di pinggang' => 'bertolak pinggang',
+        'menahan rangka' => 'menahan rangka mesin', 'mengibas' => 'mengibas asap', 'tangan di pinggang' => 'bertolak pinggang', 'bertolak pinggang' => 'bertolak pinggang', 'berkacak pinggang' => 'bertolak pinggang',
     ];
 
     /**
@@ -220,6 +220,9 @@ final class MotionCheck
         $nouns = implode('|', array_map(fn($k) => preg_quote($k, '/'), array_keys(self::HELD)));
         if (preg_match_all('/tangan\s*(kanan|kiri)(?:nya)?\s+(?:' . self::HOLD_VERBS . ')\s+(?:\S+\s+){0,4}?(' . $nouns . ')\b/u', $low, $m, PREG_SET_ORDER)) {
             foreach ($m as $x) {
+                if (preg_match('/\b(tidak|tak|bukan|tanpa|jangan)\s+(?:' . self::HOLD_VERBS . ')/u', $x[0])) {
+                    continue;
+                }
                 $out[$x[1]]['obj'] = self::HELD[$x[2]][0];
             }
         }
@@ -242,7 +245,13 @@ final class MotionCheck
         $found = [];
         $nouns = implode('|', array_map(fn($k) => preg_quote($k, '/'), array_keys(self::HELD)));
         if (preg_match_all('/(?:' . self::HOLD_VERBS . ')\s+(?:\S+\s+){0,4}?(' . $nouns . ')\b/u', $low, $m, PREG_OFFSET_CAPTURE)) {
-            foreach ($m[1] as [$noun, $pos]) {
+            foreach ($m[1] as $i => [$noun, $pos]) {
+                // "TIDAK memegang HP" / "tanpa membawa HP" → benda TIDAK dipegang
+                $start = $m[0][$i][1];
+                $before = substr($low, max(0, $start - 16), min(16, $start));
+                if (preg_match('/\b(tidak|tak|bukan|tanpa|jangan)\s+$/u', $before)) {
+                    continue;
+                }
                 $label = self::HELD[$noun][0];
                 if ($label !== '') {
                     $found[$pos] = $label;
