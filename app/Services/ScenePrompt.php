@@ -268,7 +268,7 @@ final class ScenePrompt
             $lines[] = $block;
         }
         $lines[] = '';
-        $lines[] = trim(self::lockedNote($assets) . ' Tanpa teks, tanpa subtitle, tanpa watermark.');
+        $lines[] = trim(self::lockedNote($assets) . ' Jangan menambah tulisan baru, subtitle, atau watermark; tulisan yang memang ada di foto referensi (mis. baliho, kaus) dipertahankan apa adanya.');
         return implode("\n", $lines);
     }
 
