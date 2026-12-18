@@ -88,7 +88,7 @@ final class ScenePrompt
     /** Kalimat-kalimat "Yang terlihat" dipecah per kalimat. */
     private static function sentences(string $text): array
     {
-        $parts = preg_split('/(?<=[.!?])\s+/u', trim($text)) ?: [];
+        $parts = preg_split('/(?<=[.!?;])\s+/u', trim($text)) ?: [];
         return array_values(array_filter(array_map('trim', $parts), fn($x) => $x !== ''));
     }
 
@@ -99,10 +99,21 @@ final class ScenePrompt
         return $pos === false ? PHP_INT_MAX : $pos;
     }
 
+    /** Posisi pertama karakter disebut, lewat nama lengkap ATAU panggilannya (mis. "Mikwo" untuk "Mikwo baju 3second"). */
+    private static function charPos(array $a, array $chars, string $text): int
+    {
+        $best = PHP_INT_MAX;
+        foreach (Asset::aliasesOf($a, $chars) as $n) {
+            $best = min($best, self::firstPos($n, $text));
+        }
+        return $best;
+    }
+
     /** Karakter diurutkan: yang paling awal disebut di "Yang terlihat" lebih dulu. */
     public static function orderCast(array $chars, string $visual): array
     {
-        usort($chars, fn($a, $b) => self::firstPos($a['name'], $visual) <=> self::firstPos($b['name'], $visual));
+        $all = $chars;
+        usort($chars, fn($a, $b) => self::charPos($a, $all, $visual) <=> self::charPos($b, $all, $visual));
         return $chars;
     }
 
@@ -136,7 +147,7 @@ final class ScenePrompt
             $best = null;
             $bestPos = PHP_INT_MAX;
             foreach ($chars as $a) {
-                $pos = self::firstPos($a['name'], $x);
+                $pos = self::charPos($a, $chars, $x);
                 if ($pos < $bestPos) {
                     $bestPos = $pos;
                     $best = (int) $a['id'];
@@ -151,7 +162,7 @@ final class ScenePrompt
             $name = mb_strtoupper($a['name']);
             $mine = $own[(int) $a['id']] ?? [];
             $note = trim((string) ($a['always_note'] ?? ''));
-            $act = $mine ? implode(' ', $mine) : (in_array(mb_strtolower($a['name']), $speakers, true) ? 'sedang berbicara.' : ($note !== '' ? rtrim($note, '. ') . '.' : 'tidak melakukan aksi; tetap diam di posisinya.'));
+            $act = $mine ? implode(' ', $mine) : (array_intersect(array_map('mb_strtolower', Asset::aliasesOf($a, $chars)), $speakers) ? 'sedang berbicara.' : ($note !== '' ? rtrim($note, '. ') . '.' : 'tidak melakukan aksi; tetap diam di posisinya.'));
             $out[] = '- ' . $name . ' = ' . self::castTag($a) . '. Yang dilakukan ' . $name . ': ' . Asset::clip($act, 420);
         }
         if (count($chars) > 1) {
@@ -320,7 +331,7 @@ final class ScenePrompt
         if ($dlg) {
             $lines[] = '';
             $lines[] = 'Dialog (ucapkan PERSIS kata per kata, logat ' . (($p['language'] ?? '') === 'plm' ? 'Melayu Musi Banyuasin (Bayung Lencir), akhiran kata dibaca -e seperti tertulis: ape, kite, juge, ye — bukan -o gaya Palembang' : 'sesuai bahasa proyek') . '):';
-            $onScreen = array_map(fn($c) => mb_strtolower((string) $c['name']), $assets['character'] ?? []);
+            $onScreen = array_map(fn($k) => mb_strtolower((string) $k), array_keys(Asset::aliasMap($assets['character'] ?? [])));
             $off = [];
             foreach ($dlg as $d) {
                 $lines[] = $d['speaker'] . ($d['emotion'] !== '' ? ' (' . $d['emotion'] . ')' : '') . ': "' . $d['line'] . '"';

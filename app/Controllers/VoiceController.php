@@ -266,7 +266,7 @@ final class VoiceController
             View::render('errors/404', ['title' => 'Baris dialog tidak ditemukan']);
             exit;
         }
-        $asset = AudioLibrary::speakerMap($p)[mb_strtoupper(trim($s['dlg'][$i]['speaker']))] ?? null;
+        $asset = \App\Models\Asset::aliasMap(array_values(AudioLibrary::speakerMap($p)))[mb_strtoupper(trim($s['dlg'][$i]['speaker']))] ?? null;
         return [$s, $i, $asset ? AudioLibrary::voiceForAsset((int) $asset['id']) : null];
     }
 

@@ -52,7 +52,7 @@ final class AudioLibrary
         foreach ($rows as $r) {
             $active[$r['scene_id'] . ':' . $r['line_index']] = $r;
         }
-        $speakers = self::speakerMap($project);
+        $speakers = Asset::aliasMap(array_values(self::speakerMap($project)));
         foreach (Scene::forProject((int) $project['id']) as $s) {
             foreach ($s['dlg'] as $i => $d) {
                 $rec = $active[$s['id'] . ':' . $i] ?? null;

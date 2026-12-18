@@ -173,15 +173,20 @@ final class MotionCheck
     }
 
     /** Nama tokoh manusia/hewan yang bisa beraksi (pakaian/bangunan dilewati). */
+    /** Panggilan tiap tokoh (nama lengkap + awalan unik), diisi oleh people(). */
+    private static array $alias = [];
+
     private static function people(array $chars): array
     {
         $out = [];
+        self::$alias = [];
         foreach ($chars as $c) {
             $sum = mb_strtolower((string) ($c['summary'] ?? ''));
             if (str_contains($sum, 'bukan tokoh') || str_contains($sum, 'hanya pakaian')) {
                 continue;
             }
             $out[] = (string) $c['name'];
+            self::$alias[(string) $c['name']] = \App\Models\Asset::aliasesOf($c, $chars);
         }
         return $out;
     }
@@ -189,17 +194,20 @@ final class MotionCheck
     /** Kalimat-kalimat milik tiap tokoh (pelaku = nama yang disebut pertama di kalimat). */
     private static function ownText(string $text, array $people): array
     {
-        $sent = preg_split('/(?<=[.!?])\s+/u', $text) ?: [];
+        // Titik koma juga memisahkan pelaku: "Wak Wel memotret; Mikwo mengacungkan jempol"
+        $sent = preg_split('/(?<=[.!?;])\s+/u', $text) ?: [];
         $own = [];
         $last = $people[0] ?? null;
         foreach ($sent as $x) {
             $best = null;
             $bestPos = PHP_INT_MAX;
             foreach ($people as $n) {
-                $p = mb_stripos($x, $n);
-                if ($p !== false && $p < $bestPos) {
-                    $bestPos = $p;
-                    $best = $n;
+                foreach (self::$alias[$n] ?? [$n] as $call) {
+                    $p = mb_stripos($x, $call);
+                    if ($p !== false && $p < $bestPos) {
+                        $bestPos = $p;
+                        $best = $n;
+                    }
                 }
             }
             // Kalimat tanpa nama ("Ia mendekatkan HP ...") milik tokoh terakhir yang disebut
@@ -268,7 +276,8 @@ final class MotionCheck
         $low = mb_strtolower($t);
         $out = [];
         foreach (self::GESTURES as $k => $label) {
-            if (preg_match('/\b' . preg_quote($k, '/') . '/u', $low)) {
+            // "menunjuk" ya, "menunjukkan" (memperlihatkan) bukan gerakan menunjuk
+            if (preg_match('/\b' . preg_quote($k, '/') . '(?!kan)/u', $low)) {
                 $out[] = $label;
             }
         }

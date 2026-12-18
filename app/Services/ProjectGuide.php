@@ -61,6 +61,8 @@ final class ProjectGuide
         $issues = [];
         $chars = $assets['character'] ?? [];
         $charNames = array_map(fn($a) => mb_strtoupper(trim($a['name'])), $chars);
+        $aliasMap = Asset::aliasMap($chars);
+        $callNames = array_map('strval', array_keys($aliasMap));
 
         // 1. Nama pembicara di dialog yang tidak ada di daftar karakter (mis. MAKWO vs MIKWO)
         $speakers = [];
@@ -68,7 +70,7 @@ final class ProjectGuide
             $speakers[mb_strtoupper(trim($l['speaker']))][] = (int) $l['scene']['scene_number'];
         }
         foreach ($speakers as $name => $nums) {
-            if (in_array($name, $charNames, true) || in_array($name, ['NARATOR', 'NARRATOR', 'SEMUA', 'V.O.'], true)) {
+            if (in_array($name, $callNames, true) || in_array($name, ['NARATOR', 'NARRATOR', 'SEMUA', 'V.O.'], true)) {
                 continue;
             }
             $close = array_values(array_filter($charNames, fn($c) => levenshtein($c, $name) <= 2));
@@ -121,12 +123,12 @@ final class ProjectGuide
         $missingCast = $missingLoc = [];
         foreach ($scenes as $s) {
             $sa = Scene::assets($s);
-            $inScene = array_map(fn($a) => mb_strtoupper(trim($a['name'])), $sa['character'] ?? []);
+            $inScene = array_map('strval', array_keys(Asset::aliasMap($sa['character'] ?? [])));
             foreach ($s['dlg'] as $d) {
                 $nm = mb_strtoupper(trim($d['speaker']));
                 // Suara dari balik kamera (POV HP / V.O.) memang tidak tampil — bukan kesalahan
                 $offScreen = (bool) preg_match('/balik kamera|off.?screen|\bv\.?o\b|\bpov\b/iu', (string) $d['emotion'] . ' ' . (string) $s['camera']);
-                if (!$offScreen && in_array($nm, $charNames, true) && !in_array($nm, $inScene, true)) {
+                if (!$offScreen && in_array($nm, $callNames, true) && !in_array($nm, $inScene, true)) {
                     $missingCast[(int) $s['scene_number']] = true;
                 }
             }

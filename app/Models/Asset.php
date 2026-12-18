@@ -194,6 +194,50 @@ final class Asset
      * Ditulis apa adanya dari data aset — tidak pernah diringkas atau diubah AI.
      */
     /** Potong teks di batas kata (untuk prompt ringkas). */
+    /**
+     * Nama panggilan karakter → aset (HURUF BESAR). Nama lengkap selalu masuk;
+     * awalan kata dari nama juga dipakai sebagai panggilan bila tidak bentrok dengan
+     * karakter lain, mis. "Mikwo baju 3second" bisa dipanggil "MIKWO" di dialog/naskah,
+     * "Wak Wel Kurir Mutadara" bisa dipanggil "WAK WEL".
+     */
+    public static function aliasMap(array $chars): array
+    {
+        $map = [];
+        foreach ($chars as $a) {
+            $map[mb_strtoupper(trim((string) $a['name']))] = $a;
+        }
+        $prefix = [];
+        foreach ($chars as $a) {
+            $words = preg_split('/\s+/u', mb_strtoupper(trim((string) $a['name']))) ?: [];
+            for ($n = 1; $n < count($words); $n++) {
+                $key = implode(' ', array_slice($words, 0, $n));
+                if (mb_strlen($key) < 3 || isset($map[$key])) {
+                    continue;
+                }
+                $prefix[$key][(int) $a['id']] = $a;
+            }
+        }
+        foreach ($prefix as $key => $owners) {
+            if (count($owners) === 1) {
+                $map[$key] = reset($owners);
+            }
+        }
+        return $map;
+    }
+
+    /** Semua panggilan (huruf besar) untuk satu karakter, terpanjang dulu. */
+    public static function aliasesOf(array $a, array $chars): array
+    {
+        $out = [];
+        foreach (self::aliasMap($chars) as $k => $x) {
+            if ((int) $x['id'] === (int) $a['id']) {
+                $out[] = (string) $k;
+            }
+        }
+        usort($out, fn($x, $y) => mb_strlen($y) <=> mb_strlen($x));
+        return $out ?: [mb_strtoupper(trim((string) $a['name']))];
+    }
+
     public static function clip(string $t, int $max): string
     {
         $t = trim(preg_replace('/\s+/u', ' ', $t));
