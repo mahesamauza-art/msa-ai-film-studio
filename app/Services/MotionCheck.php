@@ -235,10 +235,10 @@ final class MotionCheck
             }
         }
         foreach (self::GESTURES as $k => $label) {
-            if (preg_match('/tangan\s*(kanan|kiri)(?:nya)?\s+(?:\S+\s+){0,2}?' . preg_quote($k, '/') . '/u', $low, $g)) {
+            if (preg_match('/tangan\s*(kanan|kiri)(?:nya)?\s+(?:\S+\s+){0,2}?' . preg_quote($k, '/') . '(?!kan)/u', $low, $g)) {
                 $out[$g[1]]['gesture'] = $label;
             }
-            if (preg_match('/kedua\s+tangan(?:nya)?\s+(?:\S+\s+){0,2}?' . preg_quote($k, '/') . '/u', $low)) {
+            if (preg_match('/kedua\s+tangan(?:nya)?\s+(?:\S+\s+){0,2}?' . preg_quote($k, '/') . '(?!kan)/u', $low)) {
                 $out['kanan']['gesture'] = $label;
                 $out['kiri']['gesture'] = $label;
             }
